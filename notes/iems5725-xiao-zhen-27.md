@@ -1,4 +1,4 @@
-<!-- notebook: {"version":1,"title":"肖臻 27 智能合约（三）","notebook":"5725","created":"2026-11-28T03:26:14.586Z","updated":"2026-11-28T04:21:23.339Z","favorite":false,"trashed":false,"source":null} -->
+<!-- notebook: {"version":1,"title":"肖臻 27 智能合约（三）","notebook":"5725","created":"2026-11-28T03:26:14.586Z","updated":"2026-12-03T02:45:59.097Z","favorite":false,"trashed":true,"source":null} -->
 
 [前一篇](#note/notes%2Fiems5725-xiao-zhen-26.md) · [全部 31 篇](#note/notes%2Fiems5725-xiao-zhen-notes.md) · [后一篇](#note/notes%2Fiems5725-xiao-zhen-28.md)
 
