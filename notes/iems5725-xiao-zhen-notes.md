@@ -1,4 +1,4 @@
-<!-- notebook: {"version":1,"title":"14 肖臻《区块链技术与应用》公开课笔记索引","notebook":"5725","created":"2026-11-28T03:10:12.287Z","updated":"2026-11-28T04:21:23.339Z","favorite":false,"trashed":false,"source":null} -->
+<!-- notebook: {"version":1,"title":"14 肖臻《区块链技术与应用》公开课笔记索引","notebook":"5725","created":"2026-11-28T03:10:12.287Z","updated":"2026-12-03T02:46:09.783Z","favorite":false,"trashed":true,"source":null} -->
 
 # 14 肖臻《区块链技术与应用》公开课笔记索引
 
