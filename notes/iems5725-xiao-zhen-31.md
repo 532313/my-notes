@@ -1,4 +1,4 @@
-<!-- notebook: {"version":1,"title":"肖臻 31 课程总结","notebook":"5725","created":"2026-11-28T03:26:14.586Z","updated":"2026-11-28T04:21:23.339Z","favorite":false,"trashed":false,"source":null} -->
+<!-- notebook: {"version":1,"title":"肖臻 31 课程总结","notebook":"5725","created":"2026-11-28T03:26:14.586Z","updated":"2026-12-03T02:46:08.042Z","favorite":false,"trashed":true,"source":null} -->
 
 [前一篇](#note/notes%2Fiems5725-xiao-zhen-30.md) · [全部 31 篇](#note/notes%2Fiems5725-xiao-zhen-notes.md)
 
