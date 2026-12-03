@@ -19,10 +19,6 @@ async function run(){
     await page.waitForFunction(id=>document.querySelector('[aria-current="location"]')?.dataset.jump===id,id);
     assert.equal(await page.locator('#outlinePanel').isVisible(),width===1440);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),theme==='dark');
     await page.locator('.back-to-library').evaluate(link=>link.click());await page.locator('#searchInput').waitFor();assert.equal(await page.locator('#searchInput').inputValue(),'platform_driver');await page.locator('#searchInput').fill('');await belowSearch.locator('#continueNote').click();await page.waitForFunction(id=>document.querySelector('[aria-current="location"]')?.dataset.jump===id,id);
-    await page.goto(origin+'/#notebook/5710');
-    const courseLink=page.locator('#course5710Feature');
-    await courseLink.waitFor();assert.equal(await courseLink.getAttribute('href'),'5710/');
-    await page.goto(origin+'/#home');await courseLink.waitFor({state:'hidden'});
     assert.deepEqual(errors,[]);await page.close();console.log(`${width}px ${theme}: search, outline, width, return and resume passed`);
   }}finally{await browser.close();}
 }

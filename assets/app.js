@@ -77,7 +77,6 @@
     $('viewTitle').textContent=titles[currentRoute]||currentRoute.slice(9);$('headerContext').textContent=currentRoute==='home'?'':$('viewTitle').textContent;
     const subtitle=trashed?'可恢复文档，或永久删除不再需要的内容。':currentRoute==='drafts'?'草稿只在当前设备保存，发布后才会同步。':'';
     $('viewSubtitle').textContent=subtitle;$('viewSubtitle').hidden=!subtitle;
-    $('course5710Feature').hidden=!!search||currentRoute!=='notebook/5710';
     const hydrating=!!refreshPromise&&!documents.length&&!Object.keys(drafts).length&&!search&&!trashed;
     $('documentCount').textContent=hydrating?'正在同步笔记…':items.length+' 条内容';
     if(hydrating)$('listStatus').textContent='正在从 GitHub 载入笔记列表…';
