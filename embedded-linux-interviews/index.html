@@ -871,6 +871,22 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 </div>
 <p><a href="https://itanium-cxx-abi.github.io/cxx-abi/abi.html#vtable" rel="noopener noreferrer">Itanium C++ ABI 虚表</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/queue.h" rel="noopener noreferrer">FreeRTOS 队列 API</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/main/portable/MemMang" rel="noopener noreferrer">FreeRTOS 内存分配实现</a></p>
 </article>
+<article id="vivo-malloc-adc-dma-rtos" data-topic="并发与基础" data-kind="实习"><div class="eyebrow">实习面经 · 并发与基础</div><h3>vivo 嵌入式暑期实习面经：malloc、ADC DMA 与 RTOS</h3>
+<p class="interview-provenance">按候选人回忆原顺序整理 · 非逐字稿</p>
+<p class="qa-note">候选人回忆称岗位更偏 Linux。原帖发布于 2025 年 3 月 27 日，未明确面试日期、轮次及岗位城市。去掉个人问题后，按原帖顺序整理 9 道技术问答，单列优先级反转追问；锁题原帖漏记另一候选原语，答案中的自旋锁对照仅作讲解。 <span class="qa-source"><a href="https://www.nowcoder.com/feed/main/detail/ccabd4f473224c79a60c235dfbecf585" rel="noopener noreferrer">牛客原帖</a></span></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q1" open><summary><span class="qa-num">Q1</span><span>Linux 机器只剩约 1 GB 空闲内存，malloc(2 GB) 有没有可能成功？为什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>有可能，先分清申请成功和实际用得起。Linux 用户态拿到的是一段虚拟地址，匿名页通常在首次写入时才真正分配物理页。能不能先拿到指针，还看进程的地址空间、RLIMIT_AS（地址空间限制）、内存提交策略以及分配器行为；不能只看 free 一列。vm.overcommit_memory=2 时要看全系统的 CommitLimit 和 Committed_AS，不等于当前空闲 RAM。</p><p>即使返回非空，随后逐页写满仍可能触发回收、交换，或撞到 cgroup（控制组）的内存限制而触发 OOM（内存耗尽）。我会分别观测分配前后和写入后的 VmSize、VmRSS，检查系统提交量及控制组指标。不要在业务板上直接写满几 GB。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q2" open><summary><span class="qa-num">Q2</span><span>malloc 在 Linux 用户态大概怎样分配内存？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先从 allocator（分配器）自己管理的空闲块找，不是每次都找内核。以 glibc 为例，请求会考虑对齐和内部元数据，线程缓存或 arena（分配区）里有合适的块就复用，没有就扩展管理的区域，或者走匿名 mmap；具体策略和阈值不是 C 标准规定的。</p><p>free 是把对象交还给分配器，内存可能继续留在进程里供下次复用；单独映射的大块也可能被 munmap（解除映射）。所以 free 后 RSS 不降不是泄漏的充分证据，先区分还有活对象、碎片，还是分配器保留了可复用空间。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q3" open><summary><span class="qa-num">Q3</span><span>malloc 返回的是物理地址还是虚拟地址？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>正常 Linux 用户进程里返回的是虚拟地址，CPU 通过 MMU（内存管理单元）和页表把它映射到物理页。一段虚拟连续的大缓冲，底层物理页不要求连续，甚至可能还没分配。</p><p>也不能把这个指针直接写进设备的 DMA 寄存器。驱动按 DMA API 和设备约束取得设备能用的 dma_addr_t；如果有 IOMMU（输入输出内存管理单元），设备地址和 CPU 物理地址也可以不同。无 MMU 的 MCU 不该照搬 Linux 的地址空间解释。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q4" open><summary><span class="qa-num">Q4</span><span>项目里用 DMA 把 ADC 采样结果搬进内存，要防哪些问题？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我先分三层：采样节拍不要超过 ADC 的转换和搬运能力；DMA（直接内存访问）要配对齐、传输位宽、目标递增和缓冲区容量；应用侧要确定什么时候能读、什么时候必须处理完。循环 DMA 可以用 half-transfer / transfer-complete（半传输／全传输中断）通知任务处理刚填满的半块，别去读还在写的那半块。</p><p>对有 D-cache（数据缓存）的平台，按硬件或驱动的约定做同步，不用 volatile 替代。假设每半块 N 个采样、每秒 f 个采样，下一轮开始覆盖前约有 N/f 秒；最坏处理时间和调度抖动都要算进去。用序号、实际计数和 overrun（溢出）计数区分 ADC 没采到、DMA 搬运失败，以及程序来不及消费。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q5" open><summary><span class="qa-num">Q5</span><span>如果 DMA 的目标缓冲区地址不满足对齐要求，怎么处理？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先查 DMA 控制器，不猜未对齐一定能工作或一定变慢。分别确认源／目标地址、transfer width（传输位宽）、burst（突发传输）及长度限制，并把硬件对齐和 cache-line（缓存行）隔离分开。即便地址物理连续，也可能不符合外设访问宽度要求。</p><p>优先从可 DMA 的内存里按约束分配；不能换原缓冲时，用合规的 bounce buffer（中转缓冲）再拷贝，或在手册明确允许时才拆头尾／改传输宽度。Linux 驱动还应检查 DMA mask（可寻址范围）和映射结果。靠几组已知采样、边界地址和长度比对，别把地址强转成另一种指针就当修好了。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q6" open><summary><span class="qa-num">Q6</span><span>RTOS 是什么？系统要满足实时要求，靠哪些机制？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>实时的重点是结果在 deadline（截止时间）内出来，不是平均跑得快。以单核、启用抢占的固定优先级调度为例，更高优先级任务就绪时可抢占低优先级任务；中断先做短工作，再唤醒任务。没有数据的任务阻塞等待，不靠忙等消耗 CPU。</p><p>给关键链路算 worst-case response time（最坏响应时间）：本任务最坏执行时间、比它优先的工作、中断和锁阻塞都要纳入。比如周期采样快于处理速度时，单靠提高优先级不会让队列停止增长。最后用周期和延迟分布、超时次数、拥塞下的最坏观测值验证，实测最大值不是形式化的最坏上界。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q7" open><summary><span class="qa-num">Q7</span><span>信号量能不能解决优先级反转？拿 FreeRTOS 的同步原语举例。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>普通 binary/counting semaphore（二值／计数信号量）不能自动解决。设低优先级 L 占着资源，高优先级 H 等 L，期间中优先级 M 不断抢占 L，H 就被间接拖住了。FreeRTOS 的 mutex（互斥锁）有持有者，可用 priority inheritance（优先级继承）临时抬升 L，让它先走到释放锁。</p><p>信号量适合传递事件或表示资源计数，mutex 适合任务间保护共享资源；ISR（中断服务程序）不用 mutex。优先级继承也不消除锁内 I/O、死锁或者多层嵌套带来的额外等待，仍要缩短持锁时间并规定拿锁顺序。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q8" open><summary><span class="qa-num">Q8</span><span>有性能要求时，怎么判断该用 mutex 还是换一种同步方式？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先问哪些上下文会访问、临界区能否睡眠、争用有多高。用户态或内核任务上下文里可能等待 I/O 的区段，先考虑 mutex；普通内核中必须在不可睡眠上下文保护的极短共享更新才考虑合适的 spinlock（自旋锁），若同核硬中断也拿同一把锁，还要按上下文处理本地 IRQ。PREEMPT_RT 的 spinlock_t 语义有变化，不能机械套普通内核规则。</p><p>能缩小范围就先缩小，例如锁内只摘队列项，锁外才做编码或写盘。原子操作适合单个计数或简单状态，不能自动维护多个字段的一致性。最后在目标负载下量持锁时间、等待尾延迟和 CPU 开销，而不是把“自旋”直接当成“高性能”。</p></div></details>
+<details class="qa-item" id="vivo-malloc-adc-dma-rtos-q9" open><summary><span class="qa-num">Q9</span><span>讲一个嵌入式项目：从驱动或外设到上层应用，数据怎么走？最终在哪里运行？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会按实际边界讲：输入是什么，谁拥有数据，经过哪些线程或进程，最后产物是什么。比如一个假设的 Linux 采集终端，外设帧交给采集接口，用户态拆成低延迟预览和可靠录制，前者允许跳过旧帧，后者需要落盘状态和失败处理。要明确哪一段是已有驱动或厂商 SDK，哪一段是自己写过的应用。</p><p>最后拿一个可核查的结果收口，例如设计一个场景专门验证断网后本地录制是否连续，分别检查片段能否解码、时间轴和错误计数。如果项目只是 MCU 裸机或 RTOS，就说清楚没有 Linux 用户态应用，不把外设初始化包装成内核驱动。</p></div></details>
+</div>
+<p>技术核对：<a href="https://docs.kernel.org/mm/overcommit-accounting.html" rel="noopener noreferrer">Linux overcommit 规则</a> · <a href="https://github.com/bminor/glibc/blob/master/malloc/malloc.c" rel="noopener noreferrer">glibc 分配器实现</a> · <a href="https://docs.kernel.org/core-api/dma-api-howto.html" rel="noopener noreferrer">Linux DMA API</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/semphr.h" rel="noopener noreferrer">FreeRTOS 同步原语</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">Linux 锁类型</a></p>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -899,6 +915,7 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 <li><p><strong>库犸科技嵌入式实习一面：SPI DMA、CAN FD 与 FreeRTOS。</strong> MCU／RTOS 方向，涵盖 SPI 片选和 DMA、CAN FD 互通、临界区、看门狗与电机控制。<a href="https://www.nowcoder.com/feed/main/detail/81d3d39eec0c42fdad6f7a079fa5fbf3" rel="noopener noreferrer">牛客原帖</a>。</p><a class="detail" href="#kuma-spi-dma-can-freertos">查看题目与参考答案 →</a></li>
 <li><p><strong>景嘉微图像组｜暑期实习一面</strong>（2025 年 5 月 27 日发帖）。<a href="https://www.nowcoder.com/feed/main/detail/2da0edbdd64949f3806d1a5fe643601c" rel="noopener noreferrer">牛客原帖</a> · <a href="#jingjiawei-uart-linux-modules-memory-pool">逐题答案</a></p></li>
 <li><p><strong>影石｜嵌入式实习一面（C++ 与 RTOS）</strong>（原帖显示 3 月 8 日编辑，未注明面试日期）。<a href="https://www.nowcoder.com/feed/main/detail/64d327a4d48545d79da44ca446d90e66" rel="noopener noreferrer">牛客原帖</a> · <a href="#insta360-cpp-vtable-rtos-memory">逐题答案</a></p></li>
+<li><p><strong>vivo｜嵌入式暑期实习</strong>（2025 年 3 月 27 日发帖）。<a href="https://www.nowcoder.com/feed/main/detail/ccabd4f473224c79a60c235dfbecf585" rel="noopener noreferrer">牛客原帖</a> · <a href="#vivo-malloc-adc-dma-rtos">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -936,6 +953,7 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 <p>2026-12-01：新增库犸科技嵌入式实习一面：SPI DMA、CAN FD 与 FreeRTOS，整理 14 道逐题参考答案，PID 与 FOC 标为原帖提及的主题。</p>
 <p>2026-12-02：新增景嘉微图像组暑期实习一面，按原帖顺序整理 UART、Linux 模块、锁和内存池等 8 道技术问答。</p>
 <p>2026-12-03：新增影石嵌入式实习一面的 25 道回忆条目，逐题讲 C/C++ 虚表、RTOS 调度与内存。</p>
+<p>2026-12-04：新增 vivo 嵌入式暑期实习面经的 9 道技术问答，覆盖 Linux 内存分配、ADC DMA、RTOS 和锁。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -974,6 +992,7 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 <a href="#kuma-spi-dma-can-freertos">库犸科技嵌入式实习一面：SPI DMA、CAN FD 与 FreeRTOS</a>
 <a href="#jingjiawei-uart-linux-modules-memory-pool">景嘉微图像组暑期实习一面：UART、Linux 模块与内存池</a>
 <a href="#insta360-cpp-vtable-rtos-memory">影石嵌入式实习一面：C++ 虚表、RTOS 调度与内存</a>
+<a href="#vivo-malloc-adc-dma-rtos">vivo 嵌入式暑期实习面经：malloc、ADC DMA 与 RTOS</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
