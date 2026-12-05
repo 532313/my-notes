@@ -887,6 +887,54 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 </div>
 <p>技术核对：<a href="https://docs.kernel.org/mm/overcommit-accounting.html" rel="noopener noreferrer">Linux overcommit 规则</a> · <a href="https://github.com/bminor/glibc/blob/master/malloc/malloc.c" rel="noopener noreferrer">glibc 分配器实现</a> · <a href="https://docs.kernel.org/core-api/dma-api-howto.html" rel="noopener noreferrer">Linux DMA API</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/semphr.h" rel="noopener noreferrer">FreeRTOS 同步原语</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">Linux 锁类型</a></p>
 </article>
+<article id="horizon-linux-driver-socket-gdb" data-topic="驱动与 BSP" data-kind="实习"><div class="eyebrow">实习面经 · 驱动与 BSP</div><h3>地平线嵌入式暑期实习一面：Linux 驱动、Socket 与 GDB</h3>
+<p class="interview-provenance">历史实习一手回忆 · 4 月 18 日一面，年份与城市未写明；原帖显示 2023 年 7 月 22 日编辑</p>
+<p class="qa-note">只整理原帖中「地平线」底层驱动开发实习的一面，不混入同帖其他公司的经历。原帖用简记描述问题，以下按当时顺序展开，未给出精确约束的地方不当作现场原话。大小端题是最初提出、后来换题的，不算作者完成的两道手写题。 <span class="qa-source"><a href="https://www.nowcoder.com/discuss/353159569285259264" rel="noopener noreferrer">牛客原帖</a></span></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q1" open><summary><span class="qa-num">Q1</span><span>最初提出、后来换题：给一个多字节整数，怎么判断并展示它在内存里是大端还是小端？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先区分数值和它的 object representation（对象表示）。例如用 <code>uint32_t x = 0x01020304;</code>，在 8 位字节的常见嵌入式平台上，用 <code>const unsigned char *p = (const unsigned char *)&amp;x;</code> 按地址递增输出 <code>p[0]</code> 到 <code>p[3]</code>，用 <code>%02x</code> 并传 <code>(unsigned)p[i]</code>。得到 <code>04 03 02 01</code> 是小端，<code>01 02 03 04</code> 是大端；不匹配就不要假设只有两种布局。</p><p>如果题目其实是要求输出网络字节序，我会显式序列化或用 <code>htonl()</code>，不把本机内存直接当协议格式。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q2" open><summary><span class="qa-num">Q2</span><span>换题后：怎么原地反转一个单向链表，返回反转后的头节点？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>每轮先保存原来的后继，再反转当前指针，最后推进。<code>prev</code> 指向已反转部分，<code>cur</code> 指向还没处理的第一个节点，旧头最后自然指向 <code>NULL</code>。无环链表耗时 O(n)、额外空间 O(1)，空表和单节点不需要特殊处理。</p><pre><code>struct Node { int value; struct Node *next; };
+
+struct Node *reverse(struct Node *cur)
+{
+    struct Node *prev = 0;
+    while (cur) {
+        struct Node *next = cur-&gt;next;
+        cur-&gt;next = prev;
+        prev = cur;
+        cur = next;
+    }
+    return prev;
+}</code></pre></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q3" open><summary><span class="qa-num">Q3</span><span>用数组模拟栈：怎么实现入栈与出栈，并处理栈空和栈满？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用 <code>size</code> 表示当前元素个数，也就是下一次写入的位置。入栈先判断满，再写入并递增；出栈先判断空，再递减并读。失败不改栈状态，用返回值表示成败，不拿某个合法元素值充当失败标记。这里是固定容量、单线程版本，两种操作都为 O(1)。</p><pre><code>#include &lt;stdbool.h&gt;
+#include &lt;stddef.h&gt;
+
+enum { CAP = 16 };
+struct Stack { int data[CAP]; size_t size; };
+
+bool push(struct Stack *s, int value)
+{
+    if (s-&gt;size == CAP) return false;
+    s-&gt;data[s-&gt;size++] = value;
+    return true;
+}
+
+bool pop(struct Stack *s, int *out)
+{
+    if (!out || s-&gt;size == 0) return false;
+    *out = s-&gt;data[--s-&gt;size];
+    return true;
+}</code></pre></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q4" open><summary><span class="qa-num">Q4</span><span>介绍一个相关项目时，怎么讲清功能、自己的分工和关键数据链路？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先说设备解决什么问题，再按输入、处理和输出讲链路。例如假设板端读传感器、主机收数据，我会标清哪里是 kernel driver（内核驱动）、哪里是 user space（用户态），自己实际写了哪段，哪段来自 SDK。</p><p>然后讲一个故障：当时看到什么，怎么定位到哪层，改完拿什么证据复验。只用了现成接口，就说清如何集成和验证，不把接过接口说成写过驱动。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q5" open><summary><span class="qa-num">Q5</span><span>沿着项目里的 Socket 通信展开：连接、收发和异常你是怎么处理的？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>如果是 TCP，我会先说实际角色：服务端 <code>bind/listen/accept</code>，客户端 <code>connect</code>。TCP 是字节流，没有应用消息边界；协议需要长度字段或明确分隔，接收端存下半包，循环取完整消息，长度要有上限。</p><p><code>send()</code> 成功的字节数可能小于请求，<code>recv()</code> 返回 0 代表对端有序关闭写端；<code>EINTR</code> 视情况重试，非阻塞的 <code>EAGAIN</code> 等可读写再做。需要断线续传时，讲清应用层 ACK（确认）的含义、从哪续和如何防重复。实时预览和完整文件不一定该采用同一种积压策略。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q6" open><summary><span class="qa-num">Q6</span><span>用户态程序是怎么访问 Linux 设备驱动的？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>以字符设备为例，应用 <code>open()</code> 一个 <code>/dev</code> 节点，内核通过设备号找到注册的字符设备。VFS（虚拟文件系统）拿到对应的 <code>file_operations</code>，再把 <code>open/read/write/ioctl/poll</code> 等操作分派给实现了的回调。驱动也可以通过标准子系统暴露接口，不一定要自建 <code>/dev/my_sensor</code>。</p><p>诊断先分节点是否存在、权限及设备号是否正确、驱动有没有绑定、应用调用是否真的成功。设备树解决设备描述和驱动匹配，不是用户态调用 <code>read()</code> 时查找回调的机制。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q7" open><summary><span class="qa-num">Q7</span><span>设备驱动采到的数据，怎么安全传给用户态？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>一种典型做法是 IRQ 或工作线程把样本放入受保护的内核缓冲区并唤醒等待者，用户态 <code>read()</code> 再由驱动用 <code>copy_to_user()</code> 复制。不要直接解引用用户指针；复制可能触发缺页，不能放在硬中断或持有普通自旋锁的上下文，返回值是未复制的字节数，要按接口处理失败或部分传输。</p><p>没数据时，阻塞读可等 wait queue（等待队列），非阻塞读返回 <code>-EAGAIN</code>，<code>poll</code> 报就绪。高吞吐可用子系统已有的队列或受控 <code>mmap</code>，但共享缓冲区必须约定所有权和同步，不能把任意内核地址暴露出去。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q8" open><summary><span class="qa-num">Q8</span><span>平时怎么定位 Linux 项目里的故障？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先固定复现条件，找第一处不正常，而不是从最后一句报错倒推出结论。应用崩溃先收日志、core dump（核心转储）和匹配的二进制；卡住先区分阻塞、死锁和 CPU 忙，再看线程栈或系统调用。</p><p>硬件没工作先核对实际加载的设备树、总线设备、驱动绑定和 probe（探测）日志；是中断问题再用刺激前后的计数做对照。计数动只能说明中断被处理，不代表上层数据一定对。用户态 GDB 不直接调内核中断处理函数。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q9" open><summary><span class="qa-num">Q9</span><span>用 GDB 怎么看调用栈，并确认哪一帧有用？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用 <code>bt</code> 看调用链，<code>bt full</code> 辅助查看参数和局部变量，<code>frame N</code> 选中某一帧后用 <code>info args</code> / <code>info locals</code>；多线程卡住时用 <code>thread apply all bt</code> 比较线程在等什么。</p><p>排崩溃时用同一版本的可执行文件及调试符号打开 core，再从出错帧往上找哪一层给了错误输入或破坏了状态。优化和栈受损都可能让回溯不完整，<code>optimized out</code> 不是变量不存在。</p></div></details>
+<details class="qa-item" id="horizon-linux-driver-socket-gdb-q10" open><summary><span class="qa-num">Q10</span><span>如果要看故障点对应的汇编，GDB 或工具链可以怎么做？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>现场用 <code>x/8i $pc</code> 看程序计数器附近的指令，<code>disassemble /s 函数名</code> 看混合源码与汇编，<code>info registers</code> 看寄存器。若要从源码生成汇编文件，用目标编译器在同样编译参数下加 <code>-S</code>；反汇编已有目标文件或 ELF 则用对应架构的 <code>objdump -d</code>。</p><p>三个结果不一定完全一样：编译器 <code>-S</code> 的输出还没链接，最终 ELF 可能有链接优化，正在运行的地址也可能受加载重定位影响。先核对架构、构建版本和符号，再用机器指令验证怀疑。</p></div></details>
+</div>
+<p>代码自测：在桌面 Linux 上用 C11、严格警告和 UBSan（未定义行为检查）编译运行。链表覆盖空表、单节点和三节点；数组栈覆盖栈空、栈满、后进先出和空输出指针。</p>
+<p>技术核对：<a href="https://docs.kernel.org/filesystems/vfs.html" rel="noopener noreferrer">Linux VFS</a> · <a href="https://docs.kernel.org/driver-api/basics.html" rel="noopener noreferrer">Linux 驱动基础</a> · <a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Backtrace.html" rel="noopener noreferrer">GDB 调用栈</a> · <a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Machine-Code.html" rel="noopener noreferrer">GDB 反汇编</a></p>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -916,6 +964,7 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 <li><p><strong>景嘉微图像组｜暑期实习一面</strong>（2025 年 5 月 27 日发帖）。<a href="https://www.nowcoder.com/feed/main/detail/2da0edbdd64949f3806d1a5fe643601c" rel="noopener noreferrer">牛客原帖</a> · <a href="#jingjiawei-uart-linux-modules-memory-pool">逐题答案</a></p></li>
 <li><p><strong>影石｜嵌入式实习一面（C++ 与 RTOS）</strong>（原帖显示 3 月 8 日编辑，未注明面试日期）。<a href="https://www.nowcoder.com/feed/main/detail/64d327a4d48545d79da44ca446d90e66" rel="noopener noreferrer">牛客原帖</a> · <a href="#insta360-cpp-vtable-rtos-memory">逐题答案</a></p></li>
 <li><p><strong>vivo｜嵌入式暑期实习</strong>（2025 年 3 月 27 日发帖）。<a href="https://www.nowcoder.com/feed/main/detail/ccabd4f473224c79a60c235dfbecf585" rel="noopener noreferrer">牛客原帖</a> · <a href="#vivo-malloc-adc-dma-rtos">逐题答案</a></p></li>
+<li><p><strong>地平线｜底层驱动开发暑期实习一面</strong>（4 月 18 日，年份与城市未披露；帖子 2023 年 7 月 22 日编辑）。<a href="https://www.nowcoder.com/discuss/353159569285259264" rel="noopener noreferrer">牛客原帖</a> · <a href="#horizon-linux-driver-socket-gdb">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -954,6 +1003,7 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 <p>2026-12-02：新增景嘉微图像组暑期实习一面，按原帖顺序整理 UART、Linux 模块、锁和内存池等 8 道技术问答。</p>
 <p>2026-12-03：新增影石嵌入式实习一面的 25 道回忆条目，逐题讲 C/C++ 虚表、RTOS 调度与内存。</p>
 <p>2026-12-04：新增 vivo 嵌入式暑期实习面经的 9 道技术问答，覆盖 Linux 内存分配、ADC DMA、RTOS 和锁。</p>
+<p>2026-12-05：新增地平线底层驱动暑期实习一面的 10 道技术问答，含标注为后来换下的大小端题；附反转链表与数组栈的 C 示例。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -993,6 +1043,7 @@ struct Node *merge_sorted(struct Node *a, struct Node *b)
 <a href="#jingjiawei-uart-linux-modules-memory-pool">景嘉微图像组暑期实习一面：UART、Linux 模块与内存池</a>
 <a href="#insta360-cpp-vtable-rtos-memory">影石嵌入式实习一面：C++ 虚表、RTOS 调度与内存</a>
 <a href="#vivo-malloc-adc-dma-rtos">vivo 嵌入式暑期实习面经：malloc、ADC DMA 与 RTOS</a>
+<a href="#horizon-linux-driver-socket-gdb">地平线嵌入式暑期实习一面：Linux 驱动、Socket 与 GDB</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
