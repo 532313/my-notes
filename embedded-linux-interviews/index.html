@@ -935,6 +935,19 @@ bool pop(struct Stack *s, int *out)
 <p>代码自测：在桌面 Linux 上用 C11、严格警告和 UBSan（未定义行为检查）编译运行。链表覆盖空表、单节点和三节点；数组栈覆盖栈空、栈满、后进先出和空输出指针。</p>
 <p>技术核对：<a href="https://docs.kernel.org/filesystems/vfs.html" rel="noopener noreferrer">Linux VFS</a> · <a href="https://docs.kernel.org/driver-api/basics.html" rel="noopener noreferrer">Linux 驱动基础</a> · <a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Backtrace.html" rel="noopener noreferrer">GDB 调用栈</a> · <a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Machine-Code.html" rel="noopener noreferrer">GDB 反汇编</a></p>
 </article>
+<article id="foxconn-nanjing-linux-driver-pwm-devicetree" data-topic="驱动与 BSP" data-kind="实习"><div class="eyebrow">实习面经 · 驱动与 BSP</div><h3>富士康南京嵌入式 Linux 驱动实习：PWM、系统移植与设备树</h3>
+<p class="interview-provenance">南京（原帖标题） · 2023 年 5 月 19 日发帖 · 面试日期、轮次未注明</p>
+<p class="qa-note">历史实习面经。原帖以简记列题，按原帖顺序展开；小车项目介绍与 PWM 技术追问拆成两题。未披露面试日期或轮次；删去语言经历调查与反问，不把参考答案当现场原话。 <span class="qa-source"><a href="https://www.nowcoder.com/feed/main/detail/3536eab2e7b54abd9f6e498ce2ae7990" rel="noopener noreferrer">牛客原帖</a></span></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="foxconn-nanjing-linux-driver-pwm-devicetree-q1" open><summary><span class="qa-num">Q1</span><span>如果你做过基于 STM32 的蓝牙小车，能介绍一下它从接收指令到驱动车轮的控制链路吗？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会按数据怎么走来讲：手机命令 → 蓝牙通信 → MCU 解析命令并更新目标动作 → timer PWM（定时器脉宽调制）和方向信号 → motor driver（电机驱动器）给电机供电。先区分收到命令、GPIO 或定时器已更新、车轮确实动作这三件事。</p><p>再挑一项真正做过的工作说明怎么验证：例如在串口打接收时间戳，用示波器看 PWM，再看轮子是否按预期转。超时停车、非法命令丢弃和反转时限制动作可以作为设计追问，不提前假定项目用的是 BLE、UART、编码器或闭环。</p></div></details>
+<details class="qa-item" id="foxconn-nanjing-linux-driver-pwm-devicetree-q2" open><summary><span class="qa-num">Q2</span><span>PWM 为什么能改变小车电机的转速？占空比调高后，转速就一定按比例增加吗？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>PWM（脉宽调制）不是把 GPIO 输出变成任意电压，而是在每个周期内改变电机驱动输出的通电比例。以简单直流电机、单极性驱动且忽略损耗为例，平均施加电压可近似看成 duty cycle（占空比）乘母线电压；绕组电感使电流不会在开关瞬间跳变，电流产生转矩。</p><p>实际稳态转速还与负载、驱动续流方式、电源压降、静摩擦和 back EMF（反电动势）有关。空载和受载用同一 duty，转速也可能不同。要稳定转速就测编码器等反馈再闭环调 duty；对某块板先查定时器时钟、分频、计数模式和比较寄存器，并用示波器对比周期和高电平宽度。</p></div></details>
+<details class="qa-item" id="foxconn-nanjing-linux-driver-pwm-devicetree-q3" open><summary><span class="qa-num">Q3</span><span>你实际写过或调过哪些 Linux 驱动？挑一项讲清它如何匹配、初始化，以及你怎样确认它起作用。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会只挑一条能说到证据的链。比如 I²C 触摸设备：设备树描述地址、中断和复位，I²C core（总线核心）创建设备，驱动匹配后进 probe（探测）拿资源、识别芯片、注册 input device（输入设备）。读数据可以在允许睡眠的线程化中断或其他合适上下文完成，再通过 evdev 给用户态。</p><p>验证不只看模块在不在。先确认运行中的 DT 节点和匹配后的 driver link（驱动绑定），再看 probe 日志、pinmux（引脚复用）和触摸时 IRQ 计数是否变化，最后看输入事件。能讲清自己做的是驱动编写、已有代码适配还是现场验证，比把整个子系统说成自己写的更好。</p></div></details>
+<details class="qa-item" id="foxconn-nanjing-linux-driver-pwm-devicetree-q4" open><summary><span class="qa-num">Q4</span><span>你在项目里是怎么做 Linux 系统移植的？从能启动到外设可用，你会按什么顺序推进和验证？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先说清自己动过哪一层。完整 board bring-up（板级启动）通常先串口确认 bootloader（引导程序）、存储布局和内存参数，再用与板子兼容的 bootloader、kernel、DTB（设备树二进制）、root filesystem（根文件系统）做最小启动。用早期串口日志区分没跳到内核、内核起来但找不到根分区、用户空间没起来。</p><p>能登录后再一项项加外设：确认 pinmux、电源、时钟、复位和 IRQ，核对 live DT，检查驱动绑定和用户态读写。工具链、配置、补丁、产物和恢复步骤固定下来，用冷启动和重启验证。只在已有厂商 BSP（板级支持包）上做设备适配、交叉编译和应用部署的话，就说这个范围；不是独立移植了 U-Boot 或内核。</p></div></details>
+<details class="qa-item" id="foxconn-nanjing-linux-driver-pwm-devicetree-q5" open><summary><span class="qa-num">Q5</span><span>Linux 什么时候解析设备树？它与创建设备、匹配驱动和调用 probe 是同一个阶段吗？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>不是同一阶段。以常见 DT 启动的 ARM/ARM64 Linux 为例，bootloader 可以选择或修补 DTB，并把它交给内核；内核启动早期先扫描 flattened device tree（扁平设备树）拿内存、chosen 等启动信息，再 unflatten（展开）成内核可遍历的节点。</p><p>之后按总线需要把可用节点变成设备对象，比如 platform bus 填充 platform_device，I²C 控制器就绪后再枚举自己的子节点。设备和驱动都注册、总线匹配成功才调 probe；模块晚加载、依赖尚未就绪（deferred probe，延迟探测）都会改变 probe 时点。所以有 live DT 节点不等于已经创建设备，更不等于绑定成功，也不能用一次 probe 的时点代表设备树解析时点。</p></div></details>
+<details class="qa-item" id="foxconn-nanjing-linux-driver-pwm-devicetree-q6" open><summary><span class="qa-num">Q6</span><span>不用专业术语，怎么让没学过机器学习的人听懂什么是深度学习？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>可以用分拣照片举例：不是逐条告诉电脑“看到什么形状就是什么”，而是给它许多有示例答案的照片，让它反复猜、按误差调整内部参数。模型有多层，前面可能关注简单图案，后面把它们组合成更复杂的线索，最后给出一个判断。</p><p>训练是在改参数，推理是拿已经学好的参数处理新照片。比如雨夜画面没在训练样本里充分出现，判断就可能比白天差；分数高也不是事实证明。嵌入式项目里可另谈设备是否跑得动、耗时或内存怎样测，但不要把跑模型说成自己训练了模型。</p></div></details>
+</div>
+<p>技术核对：<a href="https://docs.kernel.org/devicetree/usage-model.html" rel="noopener noreferrer">Linux 设备树使用模型</a> · <a href="https://docs.kernel.org/driver-api/driver-model/platform.html" rel="noopener noreferrer">Linux Platform 驱动模型</a> · <a href="https://buildroot.org/downloads/manual/manual.html" rel="noopener noreferrer">Buildroot 手册</a></p>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -965,6 +978,7 @@ bool pop(struct Stack *s, int *out)
 <li><p><strong>影石｜嵌入式实习一面（C++ 与 RTOS）</strong>（原帖显示 3 月 8 日编辑，未注明面试日期）。<a href="https://www.nowcoder.com/feed/main/detail/64d327a4d48545d79da44ca446d90e66" rel="noopener noreferrer">牛客原帖</a> · <a href="#insta360-cpp-vtable-rtos-memory">逐题答案</a></p></li>
 <li><p><strong>vivo｜嵌入式暑期实习</strong>（2025 年 3 月 27 日发帖）。<a href="https://www.nowcoder.com/feed/main/detail/ccabd4f473224c79a60c235dfbecf585" rel="noopener noreferrer">牛客原帖</a> · <a href="#vivo-malloc-adc-dma-rtos">逐题答案</a></p></li>
 <li><p><strong>地平线｜底层驱动开发暑期实习一面</strong>（4 月 18 日，年份与城市未披露；帖子 2023 年 7 月 22 日编辑）。<a href="https://www.nowcoder.com/discuss/353159569285259264" rel="noopener noreferrer">牛客原帖</a> · <a href="#horizon-linux-driver-socket-gdb">逐题答案</a></p></li>
+<li><p><strong>富士康南京｜嵌入式 Linux 驱动实习</strong>（2023 年 5 月 19 日发帖，非面试日期）。<a href="https://www.nowcoder.com/feed/main/detail/3536eab2e7b54abd9f6e498ce2ae7990" rel="noopener noreferrer">牛客原帖</a> · <a href="#foxconn-nanjing-linux-driver-pwm-devicetree">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -1004,6 +1018,7 @@ bool pop(struct Stack *s, int *out)
 <p>2026-12-03：新增影石嵌入式实习一面的 25 道回忆条目，逐题讲 C/C++ 虚表、RTOS 调度与内存。</p>
 <p>2026-12-04：新增 vivo 嵌入式暑期实习面经的 9 道技术问答，覆盖 Linux 内存分配、ADC DMA、RTOS 和锁。</p>
 <p>2026-12-05：新增地平线底层驱动暑期实习一面的 10 道技术问答，含标注为后来换下的大小端题；附反转链表与数组栈的 C 示例。</p>
+<p>2026-12-06：新增富士康南京嵌入式 Linux 驱动实习的 6 道技术问答，覆盖 PWM、电机控制、板级移植和设备树解析时点。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1044,6 +1059,7 @@ bool pop(struct Stack *s, int *out)
 <a href="#insta360-cpp-vtable-rtos-memory">影石嵌入式实习一面：C++ 虚表、RTOS 调度与内存</a>
 <a href="#vivo-malloc-adc-dma-rtos">vivo 嵌入式暑期实习面经：malloc、ADC DMA 与 RTOS</a>
 <a href="#horizon-linux-driver-socket-gdb">地平线嵌入式暑期实习一面：Linux 驱动、Socket 与 GDB</a>
+<a href="#foxconn-nanjing-linux-driver-pwm-devicetree">富士康南京嵌入式 Linux 驱动实习：PWM、系统移植与设备树</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
