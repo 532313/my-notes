@@ -948,6 +948,43 @@ bool pop(struct Stack *s, int *out)
 </div>
 <p>技术核对：<a href="https://docs.kernel.org/devicetree/usage-model.html" rel="noopener noreferrer">Linux 设备树使用模型</a> · <a href="https://docs.kernel.org/driver-api/driver-model/platform.html" rel="noopener noreferrer">Linux Platform 驱动模型</a> · <a href="https://buildroot.org/downloads/manual/manual.html" rel="noopener noreferrer">Buildroot 手册</a></p>
 </article>
+<article id="ponyai-linux-fpga-spi-shared-memory" data-topic="驱动与 BSP" data-kind="实习"><div class="eyebrow">实习面经 · 驱动与 BSP</div><h3>小马智行嵌入式暑期实习两轮：FPGA 同步、SPI 驱动与共享内存</h3>
+<p class="qa-intro">牛客候选人于 2025 年 3 月 14 日发帖；原帖记一面 2 月 28 日、二面 3 月 7 日，未写面试城市。题干按原帖顺序从回忆关键词整理，不是逐字原话；两道手写题未公布完整约束。 <a href="https://www.nowcoder.com/feed/main/detail/ae01f143422a4d70bde61fe449fb0742" rel="noopener noreferrer">牛客原帖</a></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<h5>一面 · 2 月 28 日</h5>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q1" open><summary><span class="qa-num">Q1</span><span>选一个自己负责的项目，沿着数据流解释实现，并回答关键设计追问。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会顺着一条数据链讲，不从芯片清单开始。比如采集端产生一帧，先记下源时间戳和帧号，再交给编码、存储和回放；讲清哪一段是自己做的、缓冲区什么时候归还、最慢的一段会让谁等。挑一次故障，把现象、用来分层定位的证据、改动以及验证讲完整。没有实测的指标，只说怎么测。</p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q2" open><summary><span class="qa-num">Q2</span><span>FPGA 与上位机的同步是怎么做到的？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先问清楚是对齐两个时钟，还是让两边对上同一条数据。对数据，在 FPGA 端把源时间戳和 sequence number（序号）一起写进帧头；主机记录到达时间做延迟诊断，不能拿它代替采样时刻。对时钟，有条件就用公共触发或硬件时间戳，拿成对时间点估算 offset（偏移）和 drift（漂移），而不是只校准一次；重启后重新建立映射。最后用同一个可观测事件核对两边误差，且要说明触发沿、曝光和读出到底对齐哪一个。</p><p>技术核对：<a href="https://docs.kernel.org/driver-api/ptp.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q3" open><summary><span class="qa-num">Q3</span><span>PCIe 的传输速率为什么高？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>PCIe 是 point-to-point（点对点）的高速串行链路，每个 lane（通道）可双向同时传输，宽链路用多条 lane 并行；代际升级也能提高每条 lane 的速率。比如 Gen3 ×4 单方向的编码后理论上限约 3.94 GB/s：8 GT/s × 128/130 × 4 ÷ 8，还没扣除包头、流控等开销。持续吞吐要看实际协商的代际和宽度、传输块大小、DMA（直接内存访问）和内存带宽；带宽高不代表单次小包必然低延迟。</p><p>技术核对：<a href="https://pcisig.com/how-does-pcie-30-8gts-double-pcie-20-5gts-bit-rate" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q4" open><summary><span class="qa-num">Q4</span><span>什么是 priority inversion（优先级反转），怎么缓解？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>低优先级 L 拿了锁，高优先级 H 等它；中优先级 M 不碰锁，却可以一直抢占 L，间接拖住 H。有 priority inheritance（优先级继承）的锁可临时把 L 提升到最高优先级等待者的优先级，使 L 有机会尽快释放锁。Linux 内核的 rt_mutex 是一例；用户态要显式配置支持的 PTHREAD_PRIO_INHERIT，并不适用于任意锁。继承不能治死锁，也不能让慢 I/O 突然变快，所以临界区仍要尽量短。</p><p>技术核对：<a href="https://docs.kernel.org/locking/rt-mutex-design.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q5" open><summary><span class="qa-num">Q5</span><span>MMU 有什么作用？Linux 内存管理里它和页表、TLB 怎么配合？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>应用访问的是 virtual address（虚拟地址）。MMU（内存管理单元）依页表把虚拟页映射到物理页，并检查读写、执行等权限；TLB（地址转换缓存）命中就不必每次走页表。TLB miss 不等于 page fault（缺页异常）；找不到有效映射或权限不满足时才可能触发异常。合法按需分配或写时复制由内核补映射后重试；非法访问通常给用户态发 SIGSEGV。还要区分 CPU 虚拟地址与给 DMA 设备用的地址，它们不能直接混用。</p><p>技术核对：<a href="https://docs.kernel.org/mm/page_tables.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q6" open><summary><span class="qa-num">Q6</span><span>CFS 与 Linux 实时调度有什么区别？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>普通公平调度先谈长期分配：经典 CFS 用按权重调整的 vruntime（虚拟运行时间）跟踪谁已经拿到多少 CPU；nice 影响相对份额。从 Linux 6.6 开始公平调度向 EEVDF 演进，旧 BSP 不一定相同。SCHED_FIFO 和 SCHED_RR 按静态实时优先级；同级 FIFO 不按轮转时间片切，RR 会轮转，二者都可以被更高优先级实时线程抢占。实时策略不等于硬实时保证，还要看 IRQ、中断屏蔽、锁等待和实时带宽限制。</p><p>技术核对：<a href="https://docs.kernel.org/scheduler/sched-eevdf.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q7" open><summary><span class="qa-num">Q7</span><span>Linux 下怎么在两个进程间实现 shared memory（共享内存）？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用 POSIX 方案时，创建方 shm_open 创建对象，ftruncate 设大小，再 mmap(MAP_SHARED)；另一进程打开同名对象映射，可以直接读写同一片内容。先约定谁初始化、布局版本和何时 ready。数据同步用共享区中的 process-shared mutex（进程共享互斥锁）或信号量；不要把普通指针写到共享数据结构里，因为两个进程的映射地址可能不同，改用相对偏移。关闭 fd 不等于取消映射；退出按约定 munmap、close 和 shm_unlink。</p><p>技术核对：<a href="https://man7.org/linux/man-pages/man7/shm_overview.7.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q8" open><summary><span class="qa-num">Q8</span><span>什么情况下会发生 deadlock（死锁），如何防止？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>比如 A 拿锁 X 等 Y，B 拿锁 Y 等 X，双方谁也退不出来。典型死锁要同时有互斥、持有并等待、资源不可被强制剥夺和循环等待；我优先定全局取锁顺序来去掉环，尽量不在持锁时做阻塞 I/O 或调用未知回调。预防不是给每个锁加超时：超时后得能完整释放与回滚，否则状态还是可能坏掉。内核代码可以在测试环境用 lockdep（锁依赖验证器）找潜在的反序。</p><p>技术核对：<a href="https://docs.kernel.org/locking/lockdep-design.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q9" open><summary><span class="qa-num">Q9</span><span>Linux 的 SPI 外设设备树怎么写，驱动怎么匹配和收发？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>在启用的 SPI controller（控制器）下写子节点：compatible 对应 spi_driver 的 of_match_table，reg 通常是片选号，spi-max-frequency 写从器件允许的上限；mode 由 spi-cpol、spi-cpha 等按手册确定。内核枚举 spi_device 后匹配并进 probe，驱动用 spi_sync、spi_write_then_read，或按需编组 spi_message/spi_transfer；需要同一次片选完成命令和读回时，确认控制器和传输组不会中途松开 CS。排查先看 live DT（运行中的设备树）与绑定，再实测 CS/SCLK/MOSI/MISO，核对空闲电平、边沿和字节。</p><p>技术核对：<a href="https://docs.kernel.org/driver-api/spi.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r1-q10" open><summary><span class="qa-num">Q10</span><span>现场手写链表合并；原帖没有给出排序、节点复用等条件。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先问两个输入是不是已排序的单链表，能不能复用节点。如果可以，就用 dummy head（哑头结点）和 tail，比较两边当前值，把较小结点接上并推进那一边；一边耗尽后直接接另一段，时间 O(m+n)、额外空间 O(1)。重复值用固定规则决定先取哪边。若未排序，先确认只需拼接还是要求结果有序；共享尾链、有环或不可修改的表不能照搬原地写法。</p><pre><code>struct node { int val; struct node *next; };
+
+struct node *merge_sorted(struct node *a, struct node *b)
+{
+    struct node dummy = { 0, 0 };
+    struct node *tail = &amp;dummy;
+    while (a &amp;&amp; b) {
+        struct node **next = a-&gt;val &lt;= b-&gt;val ? &amp;a : &amp;b;
+        tail-&gt;next = *next;
+        *next = (*next)-&gt;next;
+        tail = tail-&gt;next;
+    }
+    tail-&gt;next = a ? a : b;
+    return dummy.next;
+}</code></pre><p>示例仅适用于输入已排序、无环、互不相交且允许复用节点。测试覆盖空表、不等长、重复值、节点身份与结尾，C11 严格警告和 UBSan 检查通过。</p></div></details>
+<h5>二面 · 3 月 7 日</h5>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r2-q1" open><summary><span class="qa-num">Q1</span><span>介绍项目，讲清整体链路和自己的技术贡献。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用 60–90 秒讲一个闭环：输入是什么、输出给谁、串起来要经过哪几步，自己的代码管到哪里、哪段由 SDK 或别人的模块负责。然后挑一个真正有证据的取舍，比如预览跟不上时允许丢旧帧，但录制有独立检查。如果被追问稳定性，用可复现的用例、日志或文件校验作证据，不拿功能演示代替测量。</p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r2-q2" open><summary><span class="qa-num">Q2</span><span>从底层看，共享内存为什么能让两个进程看到同一份数据？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>每个进程有各自的虚拟地址空间，但两个 MAP_SHARED 映射可以指向同一底层对象的同一偏移。以常见 Linux POSIX 共享内存 tmpfs 为例，页可在访问时由缺页路径建立；两个页表最终可映射同一物理页，虚拟地址不一定一样。MAP_PRIVATE 写入触发 copy-on-write（写时复制），不能拿它共享修改。看到同一页不代表看到完整业务记录，谁先写 payload、谁后发布 ready 仍要靠同步原语建立顺序。</p><p>技术核对：<a href="https://man7.org/linux/man-pages/man7/shm_overview.7.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r2-q3" open><summary><span class="qa-num">Q3</span><span>KGDB 和 ftrace 各适合什么调试场景？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先看能不能停机器。KGDB 是让 GDB 连接内核做断点、单步和现场检查，常用另一台机器经串口连接，适合可停的开发环境；停下来会改变时序。ftrace（内核跟踪）适合记录运行中的事件，例如 sched_switch、IRQ 和选定函数，用时间线看「中断到工作项」哪里在等。先限事件、CPU 或函数范围，再看丢记录和跟踪开销；不要一开始就全量跟踪。</p><p>技术核对：<a href="https://docs.kernel.org/trace/ftrace.html" rel="noopener noreferrer">参考文档</a> · <a href="https://docs.kernel.org/dev-tools/kgdb.html" rel="noopener noreferrer">KGDB</a></p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r2-q4" open><summary><span class="qa-num">Q4</span><span>多个线程访问同一份状态时，怎样做保护？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先列出谁会读写、哪些字段组成一个不可拆的状态。线程上下文可用 mutex（互斥锁）把整组更新围住；通过 condition variable（条件变量）等待时，在循环里检查谓词，等锁重新拿到后再用数据。单个计数可考虑 atomic（原子变量），不等于多字段不变量也安全；ISR 或不能睡眠的内核上下文不能套用用户态互斥锁，要按上下文选择短临界区或延后处理。最后用压力测试和合适的竞态检测检查。</p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r2-q5" open><summary><span class="qa-num">Q5</span><span>现场手写经纬度屏蔽；原帖只记了题名，未披露规则、输入格式或样例。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>不要猜原题。先问屏蔽是舍入减少精度、遮住显示字符，还是按区域禁止输出？比如如果需求仅是「输出三位小数」，就先校验有限值及纬度 [-90,90]、经度 [-180,180]，明确精度、舍入和负零显示策略，再测试非法输入、边界和负值。如果目的是隐私，固定三位小数仍会暴露大致位置；若是按区域处理，判定规则和 180° 经线边界是另一题。以上只是澄清需求的示例，不是原题解。</p></div></details>
+<details class="qa-item" id="ponyai-linux-fpga-spi-shared-memory-r2-q6" open><summary><span class="qa-num">Q6</span><span>二面再次问到 CFS 和实时调度，它们的区别是什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先看延迟预算以及谁阻塞了它，而不是先把优先级提满。普通交互任务先测公平调度下的 runnable 到 running 延迟，区分 I/O 等待、锁等待和 CPU 被抢。确需实时策略时，用短任务、明确优先级和周期，选择 FIFO 或同级需要轮转时的 RR，同时给其他线程留 CPU 并验证最坏时延。优先级只影响可运行线程谁先上 CPU，不能消掉 SPI 传输、磁盘写入或已经持有的锁。此题是对原帖重复关键词的不同答题角度，没假定面试官另加了条件。</p><p>技术核对：<a href="https://man7.org/linux/man-pages/man7/sched.7.html" rel="noopener noreferrer">参考文档</a></p></div></details>
+</div>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -979,6 +1016,7 @@ bool pop(struct Stack *s, int *out)
 <li><p><strong>vivo｜嵌入式暑期实习</strong>（2025 年 3 月 27 日发帖）。<a href="https://www.nowcoder.com/feed/main/detail/ccabd4f473224c79a60c235dfbecf585" rel="noopener noreferrer">牛客原帖</a> · <a href="#vivo-malloc-adc-dma-rtos">逐题答案</a></p></li>
 <li><p><strong>地平线｜底层驱动开发暑期实习一面</strong>（4 月 18 日，年份与城市未披露；帖子 2023 年 7 月 22 日编辑）。<a href="https://www.nowcoder.com/discuss/353159569285259264" rel="noopener noreferrer">牛客原帖</a> · <a href="#horizon-linux-driver-socket-gdb">逐题答案</a></p></li>
 <li><p><strong>富士康南京｜嵌入式 Linux 驱动实习</strong>（2023 年 5 月 19 日发帖，非面试日期）。<a href="https://www.nowcoder.com/feed/main/detail/3536eab2e7b54abd9f6e498ce2ae7990" rel="noopener noreferrer">牛客原帖</a> · <a href="#foxconn-nanjing-linux-driver-pwm-devicetree">逐题答案</a></p></li>
+<li><p><strong>小马智行｜嵌入式暑期实习两轮</strong>（2025 年 3 月 14 日发帖；原帖记 2 月 28 日、3 月 7 日）。<a href="https://www.nowcoder.com/feed/main/detail/ae01f143422a4d70bde61fe449fb0742" rel="noopener noreferrer">牛客原帖</a> · <a href="#ponyai-linux-fpga-spi-shared-memory">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -1019,6 +1057,7 @@ bool pop(struct Stack *s, int *out)
 <p>2026-12-04：新增 vivo 嵌入式暑期实习面经的 9 道技术问答，覆盖 Linux 内存分配、ADC DMA、RTOS 和锁。</p>
 <p>2026-12-05：新增地平线底层驱动暑期实习一面的 10 道技术问答，含标注为后来换下的大小端题；附反转链表与数组栈的 C 示例。</p>
 <p>2026-12-06：新增富士康南京嵌入式 Linux 驱动实习的 6 道技术问答，覆盖 PWM、电机控制、板级移植和设备树解析时点。</p>
+<p>2026-12-07：新增小马智行嵌入式暑期实习两轮的 16 道技术问答，覆盖 FPGA 同步、PCIe、SPI 设备树、共享内存和内核调试。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1060,6 +1099,7 @@ bool pop(struct Stack *s, int *out)
 <a href="#vivo-malloc-adc-dma-rtos">vivo 嵌入式暑期实习面经：malloc、ADC DMA 与 RTOS</a>
 <a href="#horizon-linux-driver-socket-gdb">地平线嵌入式暑期实习一面：Linux 驱动、Socket 与 GDB</a>
 <a href="#foxconn-nanjing-linux-driver-pwm-devicetree">富士康南京嵌入式 Linux 驱动实习：PWM、系统移植与设备树</a>
+<a href="#ponyai-linux-fpga-spi-shared-memory">小马智行嵌入式暑期实习两轮：FPGA 同步、SPI 驱动与共享内存</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
