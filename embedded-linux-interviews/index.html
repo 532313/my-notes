@@ -1017,6 +1017,45 @@ struct node *merge_sorted(struct node *a, struct node *b)
 <details class="qa-item" id="guoxinlandun-suzhou-uboot-ethernet-rootfs-q26" open><summary><span class="qa-num">Q26</span><span>挑几个你熟悉的网络协议，怎么说明它们分别解决什么问题？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会沿着一次实际连接讲：IPv4 同一链路上常用 ARP 把邻居 IP 对应到链路层地址，DNS 把名称解析成地址，IP 负责跨网段寻址，TCP 保证有序字节流，TLS 可认证并保护传输，HTTP/WebSocket 组织应用消息。不是每条连接都经历全部步骤：用 IP 就可能不查 DNS，IPv6 邻居发现也不是 ARP。讲到抓包时按层定位，不把其中任一个叫『保证业务数据写盘』。</p></div></details>
 </div>
 </article>
+<article id="cvte-qingyuan-mcu-uart-c" data-topic="项目与通信" data-kind="实习"><div class="eyebrow">实习面经 · MCU 外设通信</div><h3>CVTE 青源计划嵌入式实习一面（MCU 方向）</h3><p class="interview-provenance">牛客原帖于 2025-08-28 编辑；作者称这是一面，方向是单片机。面试日期和岗位城市未披露。 <a href="https://www.nowcoder.com/feed/main/detail/ab8017aac3e04b31a53993a721c1edd8" rel="noopener noreferrer">牛客原帖</a></p><p class="qa-note">按原帖顺序整理 13 道技术题，剔除语言履历、薪资、加班和反问等流程项；题干是转述，手写题的空输入行为是参考实现的约定。</p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q1" open><summary><span class="qa-num">Q1</span><span>在嵌入式 C 里，static、volatile 和 extern 分别什么时候用？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会先问它修饰的是什么。文件作用域的 <code>static</code> 让名字只在本翻译单元链接；函数里面的 <code>static</code> 局部变量只在块内可见，但对象在程序执行期间一直存在。<code>extern</code> 常用来在头文件声明由一个 <code>.c</code> 定义的全局变量，带初始化器的文件作用域声明本身就是定义。<code>volatile</code> 常用于 MMIO（内存映射 I/O），让编译器按目标平台规定保留访问；它不让 <code>count++</code> 变原子，也不是内存屏障。线程共享变量另外用 atomics（原子操作）或锁；MCU 的 ISR 与主循环则按平台用原子操作或短临界区。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q2" open><summary><span class="qa-num">Q2</span><span>数组和指针有什么区别？为什么有时能互相代入？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>数组本身是一组连续的元素，指针对象存的是地址。<code>int a[4]</code> 的 <code>sizeof a</code> 是四个 <code>int</code>，<code>sizeof p</code> 是指针自身大小。数组在大多数表达式中转换成首元素指针，但 <code>sizeof a</code>、<code>&amp;a</code> 等场合不会；<code>&amp;a</code> 的类型是指向整个数组的指针。<code>void f(int a[4])</code> 的形参仍调整为 <code>int *</code>，函数拿不到原数组长度，接口要另外传元素数。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q3" open><summary><span class="qa-num">Q3</span><span>一个指针变量本身存放在哪里？它指向的数据又在哪？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>要分开看 <code>&amp;p</code> 和 <code>p</code>。比如函数里的 <code>char *p = malloc(16)</code>：<code>p</code> 是自动存储期的局部对象，实现可能把它放寄存器或栈上；它指向的是动态分配区。文件作用域的 <code>char *p</code> 则有静态存储期，通常进 <code>.data</code> 或 <code>.bss</code>，跟它之后指向堆、静态缓冲区还是栈上的对象是两回事。C 标准规定生命周期，不承诺固定的栈或段布局。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q4" open><summary><span class="qa-num">Q4</span><span>能直接改变指针存的值吗？改变指针和修改它指向的内容有什么区别？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>普通指针可以赋值，<code>p = &amp;b</code> 是改指向，<code>*p = 7</code> 是写目标。<code>const int *p</code> 可以改指向，但不能通过它写 <code>int</code>；<code>int *const p</code> 则不能改指向，但目标若可写就能改。指针运算也不是什么地址都能算：数组里允许算到尾后一格，但不能解引用；对象生命周期结束也不能再通过旧指针访问。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q5" open><summary><span class="qa-num">Q5</span><span>了解哪些外设通信方式？UART、I²C 和 SPI 各适合什么场景？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>UART（通用异步收发器）常做点对点调试串口；I²C 用 SDA、SCL 两线按地址共享总线，适合一组寄存器外设；SPI 用时钟和片选，常有两条数据线，适合屏幕刷图等连续传输。实际选型看外设支持、吞吐和布线，不把 MCU 的 UART 逻辑电平直接当 RS-232 或 RS-485。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q6" open><summary><span class="qa-num">Q6</span><span>UART 没有共享时钟，收发双方怎么把一字节传过去？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>以常见逻辑电平下的 8N1 为例，总线空闲为高，发送端把起始位拉低，再送 8 位数据和 1 位停止位，不发奇偶校验位。接收端检测起始位，用自己的时钟在约定的位置采样。一帧只有 8 位有效负载，115200 baud 在不留额外空隙时，理论约 11520 字节每秒。两侧波特率和帧格式都得匹配，TX 对 RX，还要有合适的电平和信号参考。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q7" open><summary><span class="qa-num">Q7</span><span>UART 怎么判断收发的数据对不对？只靠硬件校验够吗？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>物理帧可以检查 parity（奇偶校验）、framing error（帧格式错误）和 overrun（接收溢出），但奇偶校验可能漏掉偶数位翻转，也不能确认一整条消息没丢。业务帧会加长度和 CRC（循环冗余校验），需要确认送达的话再加序号、ACK、超时重试和重复帧处理。RTS/CTS 是流量控制，不是内容校验。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q8" open><summary><span class="qa-num">Q8</span><span>UART 不通、乱码或丢字节时，你会按什么顺序排查？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我先分症状。完全不通先看供电、共地、TX/RX、逻辑电平、pinmux（引脚复用）、端口占用。能看到波形但乱码，先送 <code>0x55</code> 用逻辑分析仪量位宽，再核对波特率、时钟配置、数据位、校验和停止位。低速正常而高负载丢字节，就看 FIFO overrun、IRQ/DMA 服务时机和软件 ring buffer（环形缓冲区）是否溢出。先用最小回环或固定序列定位到一层，再把完整协议加回来。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q9" open><summary><span class="qa-num">Q9</span><span>I²C 和 UART 的时序、拓扑及确认机制有什么不同？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>I²C 有 SCL 时钟，多个 target 按地址共享 SDA/SCL，常见模式用 open-drain（开漏）和上拉，字节后有 ACK/NACK；UART 没共享时钟，用起始位对齐采样，普通 TTL UART 是点对点，协议本身不带设备地址或 ACK。I²C 的 ACK 说明对方应答了这次字节传输，不代表上层业务已经执行成功。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q10" open><summary><span class="qa-num">Q10</span><span>写 ISR（中断服务程序）时，哪些工作要留在中断里，哪些应该挪出去？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先按芯片手册确认并处理打断你的来源，必要时读状态、收少量数据或记时间戳，然后尽快退出。阻塞 I/O、长延时、日志格式化和复杂协议解析放到主循环或任务；否则会拖长其他实时事件的响应。跨上下文要设计好共享数据所有权；比如 FreeRTOS 要用允许在 ISR 调用的 API（如 <code>xQueueSendFromISR</code>），还得满足中断优先级限制。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q11" open><summary><span class="qa-num">Q11</span><span>要实现 LED 亮两秒、灭两秒，如果需求来自中断，怎么做？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>不能在 ISR 里 <code>delay(2000)</code>。裸机可以用硬件定时器每两秒只翻转一次 GPIO，或让外部中断把启动事件交给主循环，由主循环按单调 tick 推进状态机。RTOS 可以让 ISR 通知任务，任务用周期延时或定时器调度。初始化先设定亮灭状态，再启动两秒周期；复核的是每两秒翻转、四秒一个完整周期。若精度要求高，用定时器输出比较或测量 GPIO 波形，避免把软件调度抖动当作定时器误差。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q12" open><summary><span class="qa-num">Q12</span><span>选一个你做的嵌入式项目：你负责什么，验证了什么，最后学到了什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会选一条自己能画出来的调用链，先说起点、终点和我改的那段，再说一次故障：怎么复现、用什么观测把范围缩小、改完怎么回归。例如一个假想的串口接收模块，能区分是 RX 有波形但 framing error，还是应用环形缓冲满了。最后给一个有证据的结果，明确另外哪些只是建议、还没测。</p></div></details>
+<details class="qa-item" id="cvte-qingyuan-mcu-uart-c-q13" open><summary><span class="qa-num">Q13</span><span>用 C 写 findlastchar：优先返回从右往左遇到的第一个只出现一次的字符；如果没有唯一字符，则在出现最多次的字符中返回位置最靠右的一个。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先扫描一次统计 byte（字节）频次和最大值，再从右往左找频次为 1 的；找不到就从右往左找最大频次。这样同频时按实际出现位置决胜，而不是按字母表。假设 8 位字节且输入是以 NUL 结束的字符串；原帖没有定义空串，我约定空串或 NULL 返回 <code>\0</code>。用 <code>(unsigned char)</code> 做索引，避免有符号 <code>char</code> 的高位字节变成负下标。时间 O(n)，固定 256 项计数表；小 RAM MCU 还要确认输入最大长度和栈预算，再决定是否换窄计数或外部工作区。UTF-8 若按字符算，需要另做解码。</p><pre><code>#include &lt;limits.h&gt;
+#include &lt;stddef.h&gt;
+_Static_assert(CHAR_BIT == 8, &quot;requires 8-bit bytes&quot;);
+
+char findlastchar(const char *s)
+{
+    if (s == NULL || *s == &#39;\0&#39;)
+        return &#39;\0&#39;;  /* Example contract, not in the report. */
+
+    size_t freq[256] = {0}, n = 0, max = 0;
+    for (; s[n] != &#39;\0&#39;; ++n) {
+        size_t count = ++freq[(unsigned char)s[n]];
+        if (count &gt; max)
+            max = count;
+    }
+    for (size_t i = n; i &gt; 0; --i)
+        if (freq[(unsigned char)s[i - 1]] == 1)
+            return s[i - 1];
+    for (size_t i = n; i &gt; 0; --i)
+        if (freq[(unsigned char)s[i - 1]] == max)
+            return s[i - 1];
+    return &#39;\0&#39;;
+}</code></pre><p>桌面端 C11 示例已用严格告警和 UBSan 检查：枚举三字符字母表长度 0–9 的字符串，并补测 NULL 和高位字节；不代表板上栈占用已测。</p></div></details>
+</div><p>技术核对：<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf" rel="noopener noreferrer">WG14 C11 草案</a> · <a href="https://onlinedocs.microchip.com/oxy/GUID-A299F4E7-F38C-4DF5-96C0-A87B9F519156-en-US-4/GUID-1CA22AB3-4034-427F-8627-A05F698053AF.html" rel="noopener noreferrer">Microchip UART 帧格式</a> · <a href="https://www.nxp.com/docs/en/user-guide/UM10204.pdf" rel="noopener noreferrer">NXP I²C 规范</a> · <a href="https://docs.kernel.org/driver-api/spi.html" rel="noopener noreferrer">Linux SPI 文档</a> · <a href="https://documentation-service.arm.com/static/61efd6602dd99944d051417b#page=240" rel="noopener noreferrer">Arm Cortex-M7 中断说明</a></p>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1050,6 +1089,7 @@ struct node *merge_sorted(struct node *a, struct node *b)
 <li><p><strong>富士康南京｜嵌入式 Linux 驱动实习</strong>（2023 年 5 月 19 日发帖，非面试日期）。<a href="https://www.nowcoder.com/feed/main/detail/3536eab2e7b54abd9f6e498ce2ae7990" rel="noopener noreferrer">牛客原帖</a> · <a href="#foxconn-nanjing-linux-driver-pwm-devicetree">逐题答案</a></p></li>
 <li><p><strong>小马智行｜嵌入式暑期实习两轮</strong>（2025 年 3 月 14 日发帖；原帖记 2 月 28 日、3 月 7 日）。<a href="https://www.nowcoder.com/feed/main/detail/ae01f143422a4d70bde61fe449fb0742" rel="noopener noreferrer">牛客原帖</a> · <a href="#ponyai-linux-fpga-spi-shared-memory">逐题答案</a></p></li>
 <li><p><strong>苏州国信蓝盾｜嵌入式实习</strong>（2023 年 11 月 10 日已编辑；轮次未注明）。<a href="https://www.nowcoder.com/feed/main/detail/1bb60e9ab7204b1ab61489885bb3313d" rel="noopener noreferrer">牛客原帖</a> · <a href="#guoxinlandun-suzhou-uboot-ethernet-rootfs">逐题答案</a></p></li>
+<li><p><strong>CVTE 青源计划嵌入式实习一面（MCU 方向）。</strong> 牛客原帖于 2025-08-28 编辑；作者称这是一面，方向是单片机。面试日期和岗位城市未披露。 <a href="https://www.nowcoder.com/feed/main/detail/ab8017aac3e04b31a53993a721c1edd8" rel="noopener noreferrer">牛客原帖</a> · <a href="#cvte-qingyuan-mcu-uart-c">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -1092,6 +1132,7 @@ struct node *merge_sorted(struct node *a, struct node *b)
 <p>2026-12-06：新增富士康南京嵌入式 Linux 驱动实习的 6 道技术问答，覆盖 PWM、电机控制、板级移植和设备树解析时点。</p>
 <p>2026-12-07：新增小马智行嵌入式暑期实习两轮的 16 道技术问答，覆盖 FPGA 同步、PCIe、SPI 设备树、共享内存和内核调试。</p>
 <p>2026-12-08：新增苏州国信蓝盾嵌入式实习的 26 道逐题问答，覆盖字符设备、Socket、并发、U-Boot、网卡驱动和最小根文件系统。</p>
+<p>2026-12-09：新增 CVTE 青源计划 MCU 实习一面的 13 道逐题问答，覆盖 C 指针、UART 排障、中断定时和字符串手写题。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1135,6 +1176,7 @@ struct node *merge_sorted(struct node *a, struct node *b)
 <a href="#foxconn-nanjing-linux-driver-pwm-devicetree">富士康南京嵌入式 Linux 驱动实习：PWM、系统移植与设备树</a>
 <a href="#ponyai-linux-fpga-spi-shared-memory">小马智行嵌入式暑期实习两轮：FPGA 同步、SPI 驱动与共享内存</a>
 <a href="#guoxinlandun-suzhou-uboot-ethernet-rootfs">苏州国信蓝盾嵌入式实习：U-Boot、网卡驱动与 BusyBox</a>
+<a href="#cvte-qingyuan-mcu-uart-c">CVTE 青源计划 MCU 实习：UART 排障、C 指针与中断定时</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
