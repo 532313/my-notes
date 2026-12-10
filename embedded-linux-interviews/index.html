@@ -1056,6 +1056,15 @@ char findlastchar(const char *s)
 }</code></pre><p>桌面端 C11 示例已用严格告警和 UBSan 检查：枚举三字符字母表长度 0–9 的字符串，并补测 NULL 和高位字节；不代表板上栈占用已测。</p></div></details>
 </div><p>技术核对：<a href="https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf" rel="noopener noreferrer">WG14 C11 草案</a> · <a href="https://onlinedocs.microchip.com/oxy/GUID-A299F4E7-F38C-4DF5-96C0-A87B9F519156-en-US-4/GUID-1CA22AB3-4034-427F-8627-A05F698053AF.html" rel="noopener noreferrer">Microchip UART 帧格式</a> · <a href="https://www.nxp.com/docs/en/user-guide/UM10204.pdf" rel="noopener noreferrer">NXP I²C 规范</a> · <a href="https://docs.kernel.org/driver-api/spi.html" rel="noopener noreferrer">Linux SPI 文档</a> · <a href="https://documentation-service.arm.com/static/61efd6602dd99944d051417b#page=240" rel="noopener noreferrer">Arm Cortex-M7 中断说明</a></p>
 </article>
+<article id="mediatek-shenzhen-linux-iio" data-topic="驱动与 BSP" data-kind="实习"><div class="eyebrow">实习面经 · Linux 驱动</div><h3>联发科技深圳嵌入式软件实习一面</h3><p class="interview-provenance">2024 年 5 月 8 日发布者编辑，标题标 5 月 8 日；深圳，约 30 分钟。按作者复盘，团队面向汽车消费电子，涉及底层驱动、操作系统移植和部分应用开发。 <a href="https://www.nowcoder.com/feed/main/detail/330f438491fc49bc8e6323bc98f07d8f" rel="noopener noreferrer">牛客原帖</a></p><p class="qa-note">原帖为要点回忆，以下按原顺序展开题干和参考答案，不是逐字原话；没有披露具体传感器或采样配置，没有手撕代码。</p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="mediatek-shenzhen-linux-iio-q1" open><summary><span class="qa-num">Q1</span><span>这个嵌入式项目的数据从外设开始，怎么一路到用户态？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先把数据流和控制流拆开说。以一个假想的 I²C 传感器为例：用户态配置采样，再由 trigger（触发器）决定什么时候取样；驱动读取寄存器、拼接数值，通过 IIO（工业 I/O）暴露单次读数或把扫描结果推进 buffer（缓冲区）；应用解码、记录或显示。画图时标明总线在哪里、数据在哪一层加时间戳、什么时候能读到第一条记录。若原本走的是 input 或 V4L2，就按实际接口画，不套 IIO。</p></div></details>
+<details class="qa-item" id="mediatek-shenzhen-linux-iio-q2" open><summary><span class="qa-num">Q2</span><span>项目里你负责了哪一段？怎么证明这一段能正常工作？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用模块边界而不是团队总成果回答：我接收什么、交付什么、失败往哪传。举一个假想例子：如果负责传感器采集到用户态这一段，可以拿已知输入来比对原始计数、缩放值和连续记录，再用断开外设或禁用触发验证错误时不会把旧值当新样本。寄存器表、驱动和应用若分别由不同成员负责，明确自己改了什么、配合验证了什么。</p></div></details>
+<details class="qa-item" id="mediatek-shenzhen-linux-iio-q3" open><summary><span class="qa-num">Q3</span><span>项目中的 Linux 驱动和 IIO 子系统怎么配合？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>IIO core（核心框架）统一暴露采样通道、属性、缓冲和事件，有条件才注册相应能力。拿 I²C ADC 作例子：设备匹配后在 <code>probe()</code> 准备电源与总线等资源，填 <code>iio_chan_spec</code> 定义通道，给 <code>iio_info</code> 提供 <code>read_raw</code> 等回调，再注册 <code>iio_dev</code>；单次采样走读属性，连续采样可设置 triggered buffer（触发式缓冲）。触发源、IRQ 和读取寄存器不是一回事：I²C 传输可能睡眠，不能放进硬中断；触发式缓冲可用线程化处理取样，并按框架完成通知。不是所有 IIO 设备都有缓冲、事件或硬件时间戳。</p></div></details>
+<details class="qa-item" id="mediatek-shenzhen-linux-iio-q4" open><summary><span class="qa-num">Q4</span><span>Linux 应用怎么读到驱动提供的原始采样数据？单点和连续读取分别怎么做？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>偶尔读一次，先在 <code>/sys/bus/iio/devices/iio:deviceX/</code> 确认设备名，再读驱动提供的 <code>in_*_raw</code>；若 ABI 定义 scale 和 offset，要按对应通道约定换算。连续读则配置 scan elements（扫描元素）、触发源（若需要）和缓冲长度，最后启用 buffer，再从 <code>/dev/iio:deviceX</code> 读。不能把字节直接强转成自己猜的结构体：按 <code>_index</code> 和 <code>_type</code> 处理端序、有符号位、实际位宽、存储位宽、移位和对齐填充；多次读取时代码仍要处理返回值和错误。以 <code>le:s12/16&gt;&gt;0</code> 为例，先按小端拼成 16 位，取低 12 位后做符号扩展，再谈比例换算。时间戳是否启用、何时打点，要单独确认。</p></div></details>
+<details class="qa-item" id="mediatek-shenzhen-linux-iio-q5" open><summary><span class="qa-num">Q5</span><span>硬件部分做了哪些工作？分别用过什么软件或仪器验证？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>把设计、移植和联调分开讲。如果主要是软件联调，就说读了原理图和 datasheet（数据手册），核对供电、引脚复用、从机地址、复位与 IRQ（中断请求）；再用选定工具给出观测证据。假如 I²C 设备没应答，可先读运行中的配置和驱动日志，再用逻辑分析仪看地址和 ACK；若只看过软件日志，不能把波形测量说成已做。最后说清 PCB 或电路是否自己设计，没做不必硬认。</p></div></details>
+</div><p>技术核对：<a href="https://docs.kernel.org/driver-api/iio/core.html" rel="noopener noreferrer">Linux IIO core</a> · <a href="https://docs.kernel.org/iio/iio_devbuf.html" rel="noopener noreferrer">IIO 缓冲与扫描格式</a> · <a href="https://docs.kernel.org/driver-api/iio/triggered-buffers.html" rel="noopener noreferrer">IIO 触发式缓冲</a></p>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1090,6 +1099,7 @@ char findlastchar(const char *s)
 <li><p><strong>小马智行｜嵌入式暑期实习两轮</strong>（2025 年 3 月 14 日发帖；原帖记 2 月 28 日、3 月 7 日）。<a href="https://www.nowcoder.com/feed/main/detail/ae01f143422a4d70bde61fe449fb0742" rel="noopener noreferrer">牛客原帖</a> · <a href="#ponyai-linux-fpga-spi-shared-memory">逐题答案</a></p></li>
 <li><p><strong>苏州国信蓝盾｜嵌入式实习</strong>（2023 年 11 月 10 日已编辑；轮次未注明）。<a href="https://www.nowcoder.com/feed/main/detail/1bb60e9ab7204b1ab61489885bb3313d" rel="noopener noreferrer">牛客原帖</a> · <a href="#guoxinlandun-suzhou-uboot-ethernet-rootfs">逐题答案</a></p></li>
 <li><p><strong>CVTE 青源计划嵌入式实习一面（MCU 方向）。</strong> 牛客原帖于 2025-08-28 编辑；作者称这是一面，方向是单片机。面试日期和岗位城市未披露。 <a href="https://www.nowcoder.com/feed/main/detail/ab8017aac3e04b31a53993a721c1edd8" rel="noopener noreferrer">牛客原帖</a> · <a href="#cvte-qingyuan-mcu-uart-c">逐题答案</a></p></li>
+<li><p><strong>联发科技深圳嵌入式软件实习一面。</strong> 2024 年 5 月 8 日发布者编辑，标题标 5 月 8 日；深圳，约 30 分钟。按作者复盘，团队面向汽车消费电子，涉及底层驱动、操作系统移植和部分应用开发。 <a href="https://www.nowcoder.com/feed/main/detail/330f438491fc49bc8e6323bc98f07d8f" rel="noopener noreferrer">牛客原帖</a> · <a href="#mediatek-shenzhen-linux-iio">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -1133,6 +1143,7 @@ char findlastchar(const char *s)
 <p>2026-12-07：新增小马智行嵌入式暑期实习两轮的 16 道技术问答，覆盖 FPGA 同步、PCIe、SPI 设备树、共享内存和内核调试。</p>
 <p>2026-12-08：新增苏州国信蓝盾嵌入式实习的 26 道逐题问答，覆盖字符设备、Socket、并发、U-Boot、网卡驱动和最小根文件系统。</p>
 <p>2026-12-09：新增 CVTE 青源计划 MCU 实习一面的 13 道逐题问答，覆盖 C 指针、UART 排障、中断定时和字符串手写题。</p>
+<p>2026-12-10：新增联发科技深圳嵌入式软件实习一面的 5 道逐题问答，覆盖 Linux IIO、原始采样和硬件联调。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1177,6 +1188,7 @@ char findlastchar(const char *s)
 <a href="#ponyai-linux-fpga-spi-shared-memory">小马智行嵌入式暑期实习两轮：FPGA 同步、SPI 驱动与共享内存</a>
 <a href="#guoxinlandun-suzhou-uboot-ethernet-rootfs">苏州国信蓝盾嵌入式实习：U-Boot、网卡驱动与 BusyBox</a>
 <a href="#cvte-qingyuan-mcu-uart-c">CVTE 青源计划 MCU 实习：UART 排障、C 指针与中断定时</a>
+<a href="#mediatek-shenzhen-linux-iio">联发科技深圳嵌入式实习：IIO、原始采样与硬件联调</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
