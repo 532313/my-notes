@@ -1093,6 +1093,27 @@ int even_parity16(uint16_t x)
 </div>
 <p>技术核对：<a href="https://www.autosar.org/standards/classic-platform/" rel="noopener noreferrer">AUTOSAR Classic</a> · <a href="https://docs.kernel.org/i2c/i2c-protocol.html" rel="noopener noreferrer">Linux I²C 协议</a> · <a href="https://docs.kernel.org/spi/spi-summary.html" rel="noopener noreferrer">Linux SPI 概览</a> · <a href="https://www.ti.com/video/series/precision-labs/ti-precision-labs-brushed-dc-motors.html" rel="noopener noreferrer">TI 有刷直流电机与 H 桥</a></p>
 </article>
+<article id="hikvision-daily-linux-project-debug" data-topic="项目与通信" data-kind="实习"><div class="eyebrow">实习面经 · 项目与通信</div><h3>海康威视嵌入式软件日常实习两轮：Linux 项目、排障与 C++</h3>
+<p class="qa-intro">候选人一手复盘，2024 年 4 月 8 日一面约 30 分钟，4 月 11 日二面约 25 分钟；帖子显示 4 月 11 日编辑。岗位城市未披露。这篇主要追问项目，不是驱动八股清单。题干按原帖顺序转述，去除个人和流程题；原帖未给出具体项目实现，例子不是候选人的现场答案。 <a href="https://www.nowcoder.com/feed/main/detail/2fac23e48c94420bb8bf3e1154f6c3cd" rel="noopener noreferrer">牛客原帖</a></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<h5>一面 · 4 月 8 日</h5>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q1" open><summary><span class="qa-num">Q1</span><span>请介绍你的第二个项目：它解决什么问题，整条链路怎么跑？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会先用一句话说清给谁用、解决什么，再沿着一条主链路说。比如做边缘录像，链路是采集、编码、分段落盘、索引和回放。我会指出哪一段是我的模块、它接什么数据、输出什么，以及用什么验收。先把主线讲通，等面试官选一个点，再讲缓存、时钟或故障处理。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q2" open><summary><span class="qa-num">Q2</span><span>在 Linux 上搭这个项目时，你获取或安装了哪些依赖？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会按用途分三类：宿主机的 build tools（构建工具）、给目标机编译的 toolchain（交叉工具链）和 sysroot（目标系统头文件与库），以及运行时真正需要的库或资源。不是背安装命令，而是说明每项为什么用、从哪取、版本如何固定。比如主机能编译不代表板端能运行，还要核对 ELF 架构、动态加载器路径和目标库的 ABI（应用二进制接口）。原帖没有公布具体依赖，按自己的项目填。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q3" open><summary><span class="qa-num">Q3</span><span>第二个项目是怎么完成的？如果有协作，你负责哪部分、怎么和其他模块对接？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会把自己写的、协作实现的和直接复用的分开讲。以录像为例，采集和编码可能沿用芯片 SDK（软件开发工具包），应用层负责分段和索引；接口要写清时间戳单位、buffer ownership（缓冲区归属）和异常时谁负责释放。最后举一个交付件或验证场景。单人项目也一样：复用开源组件不等于自己实现了那些组件。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q4" open><summary><span class="qa-num">Q4</span><span>开发第二个项目时遇到了什么技术问题？你是怎么定位并解决的？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会按现象、复现条件、证据、修复、回归说。拿回放偶尔显示到下一帧举例：先固定同一段素材和查询时间，打印每帧 PTS（显示时间戳），对比最近帧和区间命中两种规则。如果功能约定显示查询时刻正在呈现的那一帧，就选 PTS 不晚于查询点的最后一帧，并单独处理段结束。最后用不等间隔的帧、恰好命中边界和越界查询做回归。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q5" open><summary><span class="qa-num">Q5</span><span>第二个项目大约写了多少代码？这个数字怎么界定？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先说明数字口径，再回答。仓库总量、团队维护量和我单独写的量不是一个数字。我会固定一个 commit（提交），明确是否把测试、配置和脚本单算，剔除 vendored code（第三方代码副本）、生成文件和构建产物。还会补自己负责的几个关键文件以及验证方式，不用行数当作复杂度或个人贡献的证明。没有核过就说没有准确统计。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q6" open><summary><span class="qa-num">Q6</span><span>项目是在本地还是服务器上开发的？构建与运行分别在哪里？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会分开说编辑、编译和运行地点，不只答‘在服务器’。一种常见分工是在电脑或构建机上交叉编译，在目标板跑真实的外设链路，桌面只做协议、解析或算法回归。再说两边怎么对应：记录源码版本、编译器和目标架构，部署后核对实际运行的产物。宿主机测试过，不等于板端的驱动、吞吐和时序都过了。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q7" open><summary><span class="qa-num">Q7</span><span>你说的 Linux 版本指运行中的内核，还是发行版／系统镜像？怎么确认？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会分别报运行中内核版本、用户空间和构建来源。目标机 uname -r 打印 kernel release（内核发行字符串）；/etc/os-release 如果存在，可帮助识别用户空间发行版，精简镜像未必有。镜像、厂商 SDK 分支、实际使用的 DTB（设备树二进制文件）另外记。驱动兼容性不能只比一个版本号：厂商可能 backport（回移）补丁，排查还要看实际源码、配置和启动产物。</p><p>技术核对：<a href="https://man7.org/linux/man-pages/man2/uname.2.html" rel="noopener noreferrer">uname(2)</a></p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q8" open><summary><span class="qa-num">Q8</span><span>请介绍你的第一个项目；它和刚才那个项目的技术重心有什么不同？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会先说第一个项目的使用场景和我的职责，然后挑一个它特有的技术决定。比如第二个项目是应用侧录像回放，第一个是板端触摸联调，那就说明输入设备如何从硬件中断、经总线读坐标进入 Linux input subsystem（输入子系统），再到用户态。两段项目不要套同一份泛泛的介绍。题目没有要求你编两个完全不同领域，差异说到模块或验证目标就够。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q9" open><summary><span class="qa-num">Q9</span><span>第一个项目大约有多少代码？你自己改的和原有代码怎么区分？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>板级项目尤其容易把整个 kernel tree（内核源码树）算成自己的。我的口径是把厂商驱动、板级配置、实际新增的小工具分开；指出自己涉及的文件和变动类型。diff（差异）能佐证改动范围，但不反映看日志、对照手册、测引脚这些排障工作。要是挪文件或重生成配置导致行数暴涨，我会明确扣除，不硬报数字。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q10" open><summary><span class="qa-num">Q10</span><span>第一个项目里，你具体负责哪个功能？输入、输出和验收证据是什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>会把职责说成可验证的接口：例如负责让板级配置正确描述触摸控制器，让已存在的驱动匹配，再验证事件能到应用。输入是控制器和板上信号；输出是用户态看到的输入事件。证据分层看：设备匹配并不证明 IRQ（中断请求）正常，IRQ 增长也不证明坐标上报正确。要讲清自己验证到了哪一层。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q11" open><summary><span class="qa-num">Q11</span><span>项目出问题时你通常用哪些调试方法？怎么决定先用哪一种？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先看信号在哪一层消失，不把工具名当答案。内核绑定或设备不出事件，先看 dmesg、sysfs（内核对象文件视图）和中断计数；应用崩溃用带符号的 GDB 回溯，多线程再看其他线程栈。性能问题先按采集、编码、存储、显示分段打点，再用 profiler（性能分析器）验证瓶颈；猜到原因后只改一项，再跑同一输入。若怀疑电气时序，最后结合可用的示波器或逻辑分析仪，不把软件日志当波形。</p><p>技术核对：<a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Backtrace.html" rel="noopener noreferrer">GDB 回溯</a></p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q12" open><summary><span class="qa-num">Q12</span><span>第二个项目里让你印象最深的问题是什么？你如何排除其他解释并验证解决结果？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我会挑一个能说明取舍的例子，而不是重复‘打日志修好了’。例如网络重试后收到的文件名正确，但这不能证明文件内容完整。先区分文件长度、内容校验和何时向读者宣布 ready（可读）；写到临时文件，校验长度和摘要，通过才替换正式文件，再按持久化要求处理目录同步。验证分别覆盖截断、同长度损坏和重复传输。代码支持的约束和真实断电验证是两回事。</p></div></details>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r1-q13" open><summary><span class="qa-num">Q13</span><span>什么是 C++ 的面向对象？请用嵌入式里一个接口说明。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>面向对象不只是把代码放进 class。我用 encapsulation（封装）藏起状态和实现，用明确接口组织对象；确实有替换需求时，可以用继承和 virtual dispatch（虚函数动态分派）。例如 Led 对外只暴露 on，GPIO 和模拟实现各有 override；通过基类引用调用时选中实际对象的实现。组合也经常够用。若要经基类指针删除对象，通常让基类析构为 virtual；vtable（虚表）是常见实现，不是语言对布局的保证。</p><p>技术核对：<a href="https://eel.is/c++draft/class.virtual" rel="noopener noreferrer">C++ 虚函数</a></p></div></details>
+<h5>二面 · 4 月 11 日</h5>
+<details class="qa-item" id="hikvision-daily-linux-project-debug-r2-q1" open><summary><span class="qa-num">Q1</span><span>再具体说说第一个项目：你负责的功能，哪些是你做的，出了问题会找谁的接口？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>二面我会用更短的回答给出边界，而不是照念项目介绍：我负责板级配置和联调，供应商模块负责核心驱动。如果 probe（探测回调）没有跑到，先看运行中设备树和设备绑定；如果 probe 成了但没有事件，按引脚和中断、总线事务、输入上报逐层收窄。最后说一条亲手做的检查。跨模块出现问题时，给对方可复现条件和接口证据，不凭现象甩锅。</p><p>技术核对：<a href="https://docs.kernel.org/driver-api/driver-model/binding.html" rel="noopener noreferrer">Linux 驱动绑定</a></p></div></details>
+</div>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1128,6 +1149,7 @@ int even_parity16(uint16_t x)
 <li><p><strong>苏州国信蓝盾｜嵌入式实习</strong>（2023 年 11 月 10 日已编辑；轮次未注明）。<a href="https://www.nowcoder.com/feed/main/detail/1bb60e9ab7204b1ab61489885bb3313d" rel="noopener noreferrer">牛客原帖</a> · <a href="#guoxinlandun-suzhou-uboot-ethernet-rootfs">逐题答案</a></p></li>
 <li><p><strong>CVTE 青源计划嵌入式实习一面（MCU 方向）。</strong> 牛客原帖于 2025-08-28 编辑；作者称这是一面，方向是单片机。面试日期和岗位城市未披露。 <a href="https://www.nowcoder.com/feed/main/detail/ab8017aac3e04b31a53993a721c1edd8" rel="noopener noreferrer">牛客原帖</a> · <a href="#cvte-qingyuan-mcu-uart-c">逐题答案</a></p></li>
 <li><p><strong>联发科技深圳嵌入式软件实习一面。</strong> 2024 年 5 月 8 日发布者编辑，标题标 5 月 8 日；深圳，约 30 分钟。按作者复盘，团队面向汽车消费电子，涉及底层驱动、操作系统移植和部分应用开发。 <a href="https://www.nowcoder.com/feed/main/detail/330f438491fc49bc8e6323bc98f07d8f" rel="noopener noreferrer">牛客原帖</a> · <a href="#mediatek-shenzhen-linux-iio">逐题答案</a></p></li>
+<li><p><strong>海康威视嵌入式软件日常实习。</strong> 候选人一手复盘，2024 年 4 月 8 日一面约 30 分钟，4 月 11 日二面约 25 分钟；帖子显示 4 月 11 日编辑。岗位城市未披露。 <a href="https://www.nowcoder.com/feed/main/detail/2fac23e48c94420bb8bf3e1154f6c3cd" rel="noopener noreferrer">牛客原帖</a> · <a href="#hikvision-daily-linux-project-debug">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -1174,6 +1196,7 @@ int even_parity16(uint16_t x)
 <p>2026-12-09：新增 CVTE 青源计划 MCU 实习一面的 13 道逐题问答，覆盖 C 指针、UART 排障、中断定时和字符串手写题。</p>
 <p>2026-12-10：新增联发科技深圳嵌入式软件实习一面的 5 道逐题问答，覆盖 Linux IIO、原始采样和硬件联调。</p>
 <p>2026-12-11：新增理想汽车嵌入式软件实习一面的 11 道逐题问答，作为车载 MCU 方向参考。</p>
+<p>2026-12-12：新增海康威视嵌入式软件日常实习两轮 14 道逐题问答，覆盖项目分工、构建与运行、Linux 版本、排障及 C++ 面向对象。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1220,6 +1243,7 @@ int even_parity16(uint16_t x)
 <a href="#cvte-qingyuan-mcu-uart-c">CVTE 青源计划 MCU 实习：UART 排障、C 指针与中断定时</a>
 <a href="#mediatek-shenzhen-linux-iio">联发科技深圳嵌入式实习：IIO、原始采样与硬件联调</a>
 <a href="#li-auto-aurix-spi-i2c-parity">理想汽车嵌入式软件实习一面：AURIX、总线和 16 位校验</a>
+<a href="#hikvision-daily-linux-project-debug">海康威视嵌入式软件日常实习两轮：Linux 项目、排障与 C++</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
