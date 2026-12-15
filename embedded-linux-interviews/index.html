@@ -1149,6 +1149,29 @@ int even_parity16(uint16_t x)
 <details class="qa-item" id="cvte-campus-fbdev-drm-uart-q14" open><summary><span class="qa-num">Q14</span><span>手写串口帧解析：如何处理丢包、半包、粘包和错误检测？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>原帖没给帧格式，我会先约定示例 `同步字 | 长度 | 序号 | 载荷 | CRC`，再做跨 read 保留状态的 parser。收数据就追加，循环找同步字；只收到同步字前缀或帧没满就留待下次；长度越界立刻拒绝；满帧先验 CRC（循环冗余校验），成功才交付并继续拆下一帧。长度或 CRC 失败，从候选同步字后一字节重新找，而不是按损坏长度丢整段；读超时、缓冲上限和丢弃要有明确策略。序号可检测帧缺口，不能补回数据，可靠传输需另设重传。测试同一帧在每个字节处拆开、两帧同读、噪声、错长度/CRC 后接好帧、序号回绕。</p></div></details>
 </div>
 </article>
+<article id="espressif-media-intern-ros-ipv4-ops" data-topic="音视频" data-kind="参考"><div class="eyebrow">实习参考 · 音视频</div><h3>乐鑫多媒体暑期实习一面：ROS 仿真、图像处理与 C 手写题</h3>
+<p class="qa-intro">牛客候选人于 2023 年 5 月 5 日发帖，一面约 75 分钟；面试日期与城市未披露。据作者转述团队主要用 FreeRTOS，列为多媒体实习参考，不归作 Linux BSP。题干按作者回忆的顺序转述。未公布的仿真细节及 const 代码不补造；C 片段为参考示例。 <a href="https://www.nowcoder.com/feed/main/detail/a8789340b57740cfa74d64b80de8289e" rel="noopener noreferrer">牛客原帖</a></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q1" open><summary><span class="qa-num">Q1</span><span>介绍你的项目：实物链路、仿真链路和你的技术职责分别是什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先讲目标和两条链路共享了什么。比如实物从相机采集进入感知节点，仿真用模拟传感器替换输入；两边共享消息接口，但驱动、时钟和环境误差不同。然后指出自己负责的节点，举一条真实输入、输出和验收记录。原帖没有披露详细追问，不补造现场问题。</p></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q2" open><summary><span class="qa-num">Q2</span><span>为什么这个项目使用 ROS？配合 Gazebo 做仿真时解决了什么问题？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>ROS（机器人操作系统中间件）让我用统一消息接口把感知、处理和控制解耦；Gazebo 可以把虚拟传感器输出接到类似的节点接口，便于重复试遮挡、不同速度等情况。接口一致不等于行为一致：设备时延、噪声、时间戳和标定差异都要在真机复验；用 simulation clock（仿真时钟）时也不能拿墙钟直接比较。原帖未说 ROS 版本，别硬猜 ROS 1/2。</p><p>技术核对：<a href="https://docs.ros.org/en/rolling/Concepts/Basic/About-Topics.html" rel="noopener noreferrer">ROS 2 主题文档（作机制参考）</a></p></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q3" open><summary><span class="qa-num">Q3</span><span>项目中遇到的最大技术难点是什么，怎么定位并解决？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>选一次因果链清楚的问题。比如回放偶尔提前跳到后面的帧：先固定同一段视频和查询点，导出真实 PTS（显示时间戳）；比较按最近帧和按展示区间取帧。若需求是还原那个时刻的画面，就选区间覆盖该时刻的帧。修完再测恰好命中、帧距不均、段尾越界，而不是只说‘更流畅了’。</p></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q4" open><summary><span class="qa-num">Q4</span><span>什么是图像形态学的腐蚀和膨胀？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先说前景约定。假设二值图白色是前景，并拿一个结构元素扫描。erosion（腐蚀）要求邻域内结构元素覆盖的位置都是前景才保留，常去掉小白点、缩细白色区域；dilation（膨胀）只要覆盖范围碰到前景即可扩展，常补小缺口。灰度图的平坦结构元素对应局部最小/最大；核大小和形状决定尺度，别把任何去噪都叫腐蚀。</p><p>技术核对：<a href="https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html" rel="noopener noreferrer">OpenCV 形态学</a></p></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q5" open><summary><span class="qa-num">Q5</span><span>项目里用了什么图像处理算法？为什么这样选，怎么验证？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>原帖没给具体算法。回答时用自己确实用过的一段说明输入、每步输出和边界。假设目标是去二值掩膜上的小白点，可以做 opening（开运算），即先腐蚀再膨胀；但核太大会删掉真实小目标，得在正常、边界和暗场样本上对比，按误检漏检和处理时间选参数。如果项目实际只做格式转换或读取模型结果，就如实说，不冒领模型实现。</p></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q6" open><summary><span class="qa-num">Q6</span><span>手写：输入 IPv4 点分十进制，输出十六进制字符串。原帖例子 255.255.255.255 → 0xFFFFFFFF。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先确认十六进制顺序按书写顺序，不是把 in_addr 的内存直接当宿主整数打印。POSIX 下可用 inet_pton 拒绝无效 IPv4；s_addr 是 network byte order（网络字节序），经 ntohl 转成宿主数值再以固定 8 位大写格式输出。纯 C 手写时逐段校验恰有四个十进制段、每段 0–255、没有尾随字符，再对 uint32_t 每次左移 8 位并拼入。明确前导零的规则；额外测 1.2.3.4，别用全 255 掩盖字节序问题。</p><pre><code>struct in_addr ip;
+char out[11]; /* 输入成功时，2 字符前缀 + 8 位 + NUL */
+if (inet_pton(AF_INET, input, &amp;ip) == 1)
+    snprintf(out, sizeof out, &quot;0x%08&quot; PRIX32, (uint32_t)ntohl(ip.s_addr));</code></pre><p>技术核对：<a href="https://man7.org/linux/man-pages/man3/inet_pton.3.html" rel="noopener noreferrer">inet_pton(3)</a></p></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q7" open><summary><span class="qa-num">Q7</span><span>手写辨错：读一段 const 指针代码，指出哪处不允许；原代码未公开。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>从变量名往外看。const int *p 限制通过 p 去改所指值，p 可以改指向；int *const p 不能重新赋给其他地址，但目标不是 const 时 *p 可写。const int *const p 两侧都受限。从 int * 赋给 const int * 可以，反向丢限定符不行。强转可能消掉类型警告，但若对象原本确实是 const，再写是未定义行为。这个示例不是原帖代码。</p><pre><code>int a = 1, b = 2;
+const int *view = &amp;a;
+view = &amp;b;  /* 可以；*view = 3 不可以 */
+int *const fixed = &amp;a;
+*fixed = 3; /* 可以；fixed = &amp;b 不可以 */</code></pre></div></details>
+<details class="qa-item" id="espressif-media-intern-ros-ipv4-ops-q8" open><summary><span class="qa-num">Q8</span><span>手写一个 C 函数指针：声明、赋值并通过它调用。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先定返回值和参数，声明 <code>int (*fn)(int, int)</code>，括号说明 fn 是指针，不是返回指针的函数。把签名兼容的函数赋给它，再用 fn(a,b) 调用；赋值或传参本身不会执行函数。可能为空就先检查；不要靠强转让不匹配的签名跑。实际工程可把几个函数指针装进 ops table（操作表），让同一上层调用切换不同后端。</p><pre><code>static int add(int a, int b) { return a + b; }
+/* 在函数体内，参数取不溢出的示例值 */
+int (*fn)(int, int) = add;
+int answer = fn(2, 3);</code></pre></div></details>
+</div>
+</article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1196,6 +1219,7 @@ int even_parity16(uint16_t x)
 <li><p><strong>字节跳动｜杭州 C++ 日常实习一面（后端存储）｜操作系统项目参考，不是嵌入式岗。</strong> 原帖于 2025-08-21 编辑，作者回忆 08-18 一面深挖 6.S081 的物理页分配、惰性分配、COW、定时器与地址空间。可用于复习 RISC-V xv6。原帖的答案是候选人回忆，技术答法以 MIT 实验为准。<a href="https://www.nowcoder.com/discuss/788099969260457984" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#bytedance-xv6">查看题目与参考答案 →</a></li>
 <li><p><strong>理想汽车｜嵌入式软件实习一面（车载 MCU 方向）。</strong> 原帖于 2024 年 3 月 18 日发布，标题标 3 月 18 日；一面约半小时，城市未披露。是车载 MCU 方向实习参考，不是 Linux BSP。原帖简记按顺序还原，分开独立追问；原文的“autostar”按语境解读为 AUTOSAR，未确认具体工具链。 <a href="https://www.nowcoder.com/feed/main/detail/2ddce8e712cd49a99acd90d77d871cba" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#li-auto-aurix-spi-i2c-parity">查看题目与参考答案 →</a></li>
 <li><p><strong>CVTE｜嵌入式系统软件秋招一面。</strong> 牛客作者自述为 27 届秋招，11 月 11 日一面，约 45 分钟；未披露面试城市。不是实习。 <a href="https://www.nowcoder.com/discuss/950786011242430464" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#cvte-campus-fbdev-drm-uart">查看题目与参考答案 →</a></li>
+<li><p><strong>乐鑫｜多媒体暑期实习一面。</strong> 牛客候选人于 2023 年 5 月 5 日发帖，一面约 75 分钟；面试日期与城市未披露。据作者转述团队主要用 FreeRTOS，列为多媒体实习参考，不归作 Linux BSP。 <a href="https://www.nowcoder.com/feed/main/detail/a8789340b57740cfa74d64b80de8289e" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#espressif-media-intern-ros-ipv4-ops">查看题目与参考答案 →</a></li>
 <!-- REFERENCE_SOURCES_END -->
 </ol></section>
 <section id="practice"><h2>面试前先练这三件事</h2><p class="bullet"><strong>讲一个项目，90 秒。</strong> 用「问题 → 自己负责的部分 → 一个难点及证据 → 验证结果」讲。只报亲自测过的数字；没测就说准备怎么测。</p>
@@ -1236,6 +1260,7 @@ int even_parity16(uint16_t x)
 <p>2026-12-12：新增海康威视嵌入式软件日常实习两轮 14 道逐题问答，覆盖项目分工、构建与运行、Linux 版本、排障及 C++ 面向对象。</p>
 <p>2026-12-13：新增影石嵌入式日常实习一面的 11 道逐题问答，覆盖蓝牙传输与网关、内存泄漏、C/C++ 和 UI 刷屏。</p>
 <p>2026-12-14：新增 CVTE 嵌入式系统软件秋招一面 14 道逐题答案，单列校招参考，覆盖 Framebuffer、DRM、设备树及串口帧解析。</p>
+<p>2026-12-15：新增乐鑫多媒体暑期实习一面 8 道逐题问答，作为 FreeRTOS 与图像方向参考。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1285,6 +1310,7 @@ int even_parity16(uint16_t x)
 <a href="#hikvision-daily-linux-project-debug">海康威视嵌入式软件日常实习两轮：Linux 项目、排障与 C++</a>
 <a href="#insta360-daily-ble-lvgl-flush">影石嵌入式日常实习一面：蓝牙网关、C/C++ 与 UI 刷新</a>
 <a href="#cvte-campus-fbdev-drm-uart">CVTE 嵌入式系统软件秋招一面：Framebuffer、DRM 与串口帧解析</a>
+<a href="#espressif-media-intern-ros-ipv4-ops">乐鑫多媒体暑期实习一面：ROS 仿真、图像处理与 C 手写题</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
