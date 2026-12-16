@@ -1172,6 +1172,21 @@ int (*fn)(int, int) = add;
 int answer = fn(2, 3);</code></pre></div></details>
 </div>
 </article>
+<article id="rokae-linux-v4l2-drm" data-topic="音视频" data-kind="参考"><div class="eyebrow">岗位参考 · 音视频与驱动</div><h3>珞石机器人面试参考：Linux 驱动、V4L2 采集与 DRM</h3><p class="qa-intro">牛客第一人称复盘，作者描述面试不到 15 分钟；只显示 9 月 11 日发帖，未确认年份、面试日期、轮次、城市及招聘类型，列为岗位参考，不计作实习。原帖多用技术关键词，题干按原次序重构，不代表逐字原题；两个项目的内容未披露，答法用假设示例。 <a href="https://www.nowcoder.com/feed/main/detail/1d4685563e97423ca03c1f738ccf4523" rel="noopener noreferrer">牛客原帖</a></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q1" open><summary><span class="qa-num">Q1</span><span>采集项目怎么介绍？驱动、数据和应用之间怎么分工？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先说采集对象、数据从哪里来、应用拿到什么，再说自己的职责。比如传感器用 I²C 配置，采样就绪后触发 IRQ（中断请求），数据放进缓冲，应用读出并带时间戳。能证明的结果举一个，比如中断计数和用户态样本数量怎样核对；不要把整条链路都说成自己写的。</p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q2" open><summary><span class="qa-num">Q2</span><span>设备树写什么？驱动的 probe 函数负责什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>设备树描述硬件连接，例如 compatible、总线地址、中断、供电和 GPIO。驱动匹配后，probe（探测回调）按依赖顺序取得资源、验证芯片识别信息、初始化设备、注册上层接口。资源未准备好要保留 -EPROBE_DEFER（推迟探测），不能一律当硬件坏。devm 管理资源不等于替你停工作队列或 DMA；退出前还要让异步访问停止。</p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q3" open><summary><span class="qa-num">Q3</span><span>应用层怎样读取驱动采到的数据？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>要看驱动公布的 ABI（应用二进制接口）。低速单次读数可走 IIO 的 raw 属性，连续采样可轮询 IIO 缓冲设备并按 scan_elements 的布局解码；自定义字符设备则按约定用 read、poll 或 ioctl。要说清采样时间戳、阻塞或超时和积压策略。原帖没有说明接口类型，不能默认就是 IIO。</p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q4" open><summary><span class="qa-num">Q4</span><span>另一个项目怎么介绍？从输入到输出怎么讲？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用一帧画面讲清输入、数据格式、处理和输出。假设相机帧进队列，预览拿最近帧，录像拿编码包，先说两个分支为什么有不同的积压策略，再说自己负责哪段以及怎么验证。项目约束只报实际确认过的；比如没做零拷贝，就不要把多缓冲说成零拷贝。</p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q5" open><summary><span class="qa-num">Q5</span><span>用户态怎么用 V4L2 连续采集？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先 open、VIDIOC_QUERYCAP，协商格式并使用驱动返回的实际尺寸、stride（行跨度）和缓冲类型。MMAP 路径是 REQBUFS、QUERYBUF、mmap，把缓冲 QBUF（入队），再 STREAMON。就绪后 DQBUF（出队），按 bytesused 和时间戳消费，最后再 QBUF。慢消费者如果持有太多缓冲会让采集断粮，所以要商量复制、及时释放或明确丢帧。多平面用 planes；结束 STREAMOFF，再解除映射和关闭。</p><p><a href="https://docs.kernel.org/userspace-api/media/v4l/mmap.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q6" open><summary><span class="qa-num">Q6</span><span>Linux 上怎样查看视频设备的主、次设备号？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>最直接用 ls -l /dev/video0，看里头的 major/minor（主、次设备号）；也能用 cat /sys/class/video4linux/video0/dev 得到十进制 major:minor。程序用 stat 的 st_rdev 再取 major() 和 minor()，别拿 st_dev，那是承载该节点的文件系统设备编号。设备节点编号不是永久身份，需要稳定指向时再看 udev 的 by-id/by-path 是否可用。</p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q7" open><summary><span class="qa-num">Q7</span><span>V4L2 视频设备节点是怎样创建的？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>驱动准备好 struct video_device，设 file operations（文件操作）、ioctl operations（控制操作）及需要的 vb2 队列，再调用 video_register_device。V4L2 核心注册设备并分配编号，常见系统由 devtmpfs 生成 /dev/videoX，udev 可补权限和链接。sensor sub-device 并不等于最终采集节点；先看绑定、media graph 和注册日志，再看用户态节点是否出现。</p><p><a href="https://docs.kernel.org/driver-api/media/v4l2-dev.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q8" open><summary><span class="qa-num">Q8</span><span>怎么介绍 FFmpeg 在视频链路中起什么作用？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>原帖只有 FFmpeg 这个词。可先区分容器和编解码：libavformat 做 demux/mux（解封装/封装），libavcodec 处理压缩包与原始帧。解码把 AVPacket 送进去，循环取 AVFrame，EAGAIN 表示需要切换到另一侧推进，不表示坏帧；输入结束要送空包并拉到 EOF。已有 H.264 只换容器且兼容时可 remux（重新封装），不必解码重编；注意 PTS/DTS 和 time base（时间基）。</p><p><a href="https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q9" open><summary><span class="qa-num">Q9</span><span>SPI 通信是怎样工作的？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>通常用 SCLK、片选、MOSI 和 MISO。控制器拉有效片选并产生时钟，两侧按 CPOL/CPHA（时钟极性/相位）送出或采样位。SPI 本身不提供地址和 ACK（应答位），命令、读回长度和 dummy cycles（空时钟周期）看芯片协议。排查读错先看片选、模式、最高时钟和时序，别只把频率调低就结束。</p><p><a href="https://docs.kernel.org/driver-api/spi.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q10" open><summary><span class="qa-num">Q10</span><span>以 SPI LCD 为例，驱动怎样把像素送到屏幕？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先使能电源、复位、根据面板手册发初始化命令，设置像素格式和扫描方向。更新时设列/行窗口，再连续发像素，比如 RGB565；片选和 D/C（命令/数据选择）要配合。颜色异常先查 RGB/BGR、像素字节序和 stride，慢就拿区域字节数和 SPI 实际吞吐估传输时间。用异步传输时必须等 DMA 或控制器消费完才复用缓冲。</p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q11" open><summary><span class="qa-num">Q11</span><span>DRM/KMS 里一次显示提交经过哪些对象？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>KMS（内核模式设置）中 framebuffer 描述缓冲格式与布局，plane 决定取哪块及合成位置，CRTC 提供扫描输出时序，encoder 把信号适配到输出链路，connector 表示连接端。atomic commit（原子提交）先检查组合能否支持，再按驱动路径生效；是否异步、何时完成要看提交标志与驱动。SPI LCD 写 GRAM 有自己的刷新限制，不能因为用了 DRM 就默认硬件支持 page flip 或不撕裂。</p><p><a href="https://docs.kernel.org/gpu/drm-kms.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="rokae-linux-v4l2-drm-q12" open><summary><span class="qa-num">Q12</span><span>多线程之间怎么同步，怎么避免丢唤醒和关停卡住？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>如果是生产者消费者，我用 mutex（互斥锁）保护队列和退出标记，用 condition variable（条件变量）等待非空或退出。等待写成谓词循环，防假唤醒，也防别的消费者先取走数据。队列设上限，明确满了阻塞、丢旧或报错；持锁时不做慢 I/O。停止时先在锁内设退出状态、通知所有等待者，再按约定排空或丢弃，最后 join（等待线程退出）。</p></div></details>
+</div></article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1220,6 +1235,7 @@ int answer = fn(2, 3);</code></pre></div></details>
 <li><p><strong>理想汽车｜嵌入式软件实习一面（车载 MCU 方向）。</strong> 原帖于 2024 年 3 月 18 日发布，标题标 3 月 18 日；一面约半小时，城市未披露。是车载 MCU 方向实习参考，不是 Linux BSP。原帖简记按顺序还原，分开独立追问；原文的“autostar”按语境解读为 AUTOSAR，未确认具体工具链。 <a href="https://www.nowcoder.com/feed/main/detail/2ddce8e712cd49a99acd90d77d871cba" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#li-auto-aurix-spi-i2c-parity">查看题目与参考答案 →</a></li>
 <li><p><strong>CVTE｜嵌入式系统软件秋招一面。</strong> 牛客作者自述为 27 届秋招，11 月 11 日一面，约 45 分钟；未披露面试城市。不是实习。 <a href="https://www.nowcoder.com/discuss/950786011242430464" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#cvte-campus-fbdev-drm-uart">查看题目与参考答案 →</a></li>
 <li><p><strong>乐鑫｜多媒体暑期实习一面。</strong> 牛客候选人于 2023 年 5 月 5 日发帖，一面约 75 分钟；面试日期与城市未披露。据作者转述团队主要用 FreeRTOS，列为多媒体实习参考，不归作 Linux BSP。 <a href="https://www.nowcoder.com/feed/main/detail/a8789340b57740cfa74d64b80de8289e" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#espressif-media-intern-ros-ipv4-ops">查看题目与参考答案 →</a></li>
+<li><p><strong>珞石机器人面试参考：Linux 驱动、V4L2 采集与 DRM。</strong> 牛客第一人称复盘，作者描述面试不到 15 分钟；只显示 9 月 11 日发帖，未确认年份、面试日期、轮次、城市及招聘类型，列为岗位参考，不计作实习。 <a href="https://www.nowcoder.com/feed/main/detail/1d4685563e97423ca03c1f738ccf4523" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#rokae-linux-v4l2-drm">查看题目与参考答案 →</a></li>
 <!-- REFERENCE_SOURCES_END -->
 </ol></section>
 <section id="practice"><h2>面试前先练这三件事</h2><p class="bullet"><strong>讲一个项目，90 秒。</strong> 用「问题 → 自己负责的部分 → 一个难点及证据 → 验证结果」讲。只报亲自测过的数字；没测就说准备怎么测。</p>
@@ -1261,6 +1277,7 @@ int answer = fn(2, 3);</code></pre></div></details>
 <p>2026-12-13：新增影石嵌入式日常实习一面的 11 道逐题问答，覆盖蓝牙传输与网关、内存泄漏、C/C++ 和 UI 刷屏。</p>
 <p>2026-12-14：新增 CVTE 嵌入式系统软件秋招一面 14 道逐题答案，单列校招参考，覆盖 Framebuffer、DRM、设备树及串口帧解析。</p>
 <p>2026-12-15：新增乐鑫多媒体暑期实习一面 8 道逐题问答，作为 FreeRTOS 与图像方向参考。</p>
+<p>2026-12-16：新增珞石机器人面试参考 12 道逐题问答，覆盖 Linux 驱动、V4L2、FFmpeg、SPI LCD 与 DRM。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1311,6 +1328,7 @@ int answer = fn(2, 3);</code></pre></div></details>
 <a href="#insta360-daily-ble-lvgl-flush">影石嵌入式日常实习一面：蓝牙网关、C/C++ 与 UI 刷新</a>
 <a href="#cvte-campus-fbdev-drm-uart">CVTE 嵌入式系统软件秋招一面：Framebuffer、DRM 与串口帧解析</a>
 <a href="#espressif-media-intern-ros-ipv4-ops">乐鑫多媒体暑期实习一面：ROS 仿真、图像处理与 C 手写题</a>
+<a href="#rokae-linux-v4l2-drm">珞石机器人面试参考：Linux 驱动、V4L2 采集与 DRM</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
