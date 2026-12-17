@@ -1,4 +1,4 @@
-<!-- notebook: {"version":1,"title":"GsyTrace 应用层总览 · 从一段录像读懂 M0–M7","notebook":"GsyTrace 应用层","created":"2026-11-22T12:00:00Z","updated":"2026-11-22T17:37:23Z","favorite":false,"trashed":false,"source":null} -->
+<!-- notebook: {"version":1,"title":"GsyTrace 应用层总览 · 从一段录像读懂 M0–M7","notebook":"GsyTrace 应用层","created":"2026-11-22T12:00:00Z","updated":"2026-12-17T16:00:27Z","favorite":false,"trashed":false,"source":null} -->
 
 # GsyTrace 应用层总览 · 从一段录像读懂 M0–M7
 
@@ -790,6 +790,23 @@ evtest /dev/input/event0
 ```
 
 **追问。录制和回放怎样共用一个小屏？** `m6/CMakeLists.txt` 复用 M2 的 LVGL 构建配置，`m6/player.c` 调同一份 `ui_platform_init()`。播放器自己建画布和进度条，用 `lv_canvas_set_buffer()` 显示 RGB565 帧。发布脚本检查 `/dev/fb0` 占用，切到回放前先确认录制空闲，再退出录制界面并启动播放器。
+
+## 面试系统复盘 · 112 问
+
+这部分把两场面试和后续追问合并为 112 个编号问题，按原顺序整理成 8 篇专题笔记。内容按 **GsyTrace `v1.0.3`（`5d4859f`）** 的源码和实板验收记录核对；每道题都给出考点、原理、源码落点、可直接口述的回答和常见追问。
+
+[打开 112 问总索引和阅读路线 →](#note/notes%2Fgsytrace-interview-index.md)
+
+| 专题 | 覆盖题号 | 速览 |
+|---|---|---|
+| [01 · 自我介绍、板级适配与触摸](#note/notes%2Fgsytrace-interview-01-board.md) | Q1–Q13 | 岗位方向、双板分工、U-Boot、Linux 5.10.160、Buildroot、设备树、I²C 引脚复用、触摸坐标 |
+| [02 · 采集、队列、H.264 与 MP4](#note/notes%2Fgsytrace-interview-02-media.md) | Q14–Q26 | 线程分工、VI 绑定 VENC、VENC 缓冲复制与归还、有界队列、I/P/IDR、minimp4、掉电边界 |
+| [03 · ALSA、SD 卡与断线续传](#note/notes%2Fgsytrace-interview-03-sync.md) | Q27–Q38 | PCM 采集、ALSA/ASoC、vfat、空间预留、WebSocket、SQLite 提交后 ACK、`.part` 续传 |
+| [04 · LVGL、回放、C++ 基础与模型链路](#note/notes%2Fgsytrace-interview-04-ui.md) | Q39–Q50 | LVGL 9.2.3、fbdev/evdev、音频位置驱动画面、按钮事件、`std::move`、TCP 与业务 ACK、RKNN→RKLLM |
+| [05 · 项目陈述、显示排障与通用工程](#note/notes%2Fgsytrace-interview-05-project.md) | Q51–Q65 | 多版自我介绍、xv6、按需分配与 COW、反转字符串和链表、屏幕反色、SPI 四种模式 |
+| [06 · 模型部署、项目边界与查询优化](#note/notes%2Fgsytrace-interview-06-model.md) | Q66–Q80 | 时间线、量化 W4A16_G128、控制图与真实样本误判、自动操作理解、查询优化 |
+| [07 · Python、智能指针、容器与线程同步](#note/notes%2Fgsytrace-interview-07-cpp.md) | Q81–Q99 | 装饰器、智能指针、`map`/`unordered_map`、`malloc`/`new`、`vector` 扩容、互斥锁与条件变量 |
+| [08 · 多源 BFS 与二维最近零距离](#note/notes%2Fgsytrace-interview-08-bfs.md) | Q100–Q112 | 题目假设、暴力搜索复杂度、多源 BFS、每个格子只入队一次、逐层更新与例子 |
 
 ## 源码和实测口径
 
