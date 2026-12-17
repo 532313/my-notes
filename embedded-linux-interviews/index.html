@@ -1187,6 +1187,16 @@ int answer = fn(2, 3);</code></pre></div></details>
 <details class="qa-item" id="rokae-linux-v4l2-drm-q11" open><summary><span class="qa-num">Q11</span><span>DRM/KMS 里一次显示提交经过哪些对象？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>KMS（内核模式设置）中 framebuffer 描述缓冲格式与布局，plane 决定取哪块及合成位置，CRTC 提供扫描输出时序，encoder 把信号适配到输出链路，connector 表示连接端。atomic commit（原子提交）先检查组合能否支持，再按驱动路径生效；是否异步、何时完成要看提交标志与驱动。SPI LCD 写 GRAM 有自己的刷新限制，不能因为用了 DRM 就默认硬件支持 page flip 或不撕裂。</p><p><a href="https://docs.kernel.org/gpu/drm-kms.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
 <details class="qa-item" id="rokae-linux-v4l2-drm-q12" open><summary><span class="qa-num">Q12</span><span>多线程之间怎么同步，怎么避免丢唤醒和关停卡住？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>如果是生产者消费者，我用 mutex（互斥锁）保护队列和退出标记，用 condition variable（条件变量）等待非空或退出。等待写成谓词循环，防假唤醒，也防别的消费者先取走数据。队列设上限，明确满了阻塞、丢旧或报错；持锁时不做慢 I/O。停止时先在锁内设退出状态、通知所有等待者，再按约定排空或丢弃，最后 join（等待线程退出）。</p></div></details>
 </div></article>
+<article id="chengzhuowei-camera-imu-npu" data-topic="音视频" data-kind="参考"><div class="eyebrow">秋招参考 · 音视频与端侧推理</div><h3>无锡诚拙微秋招一面：多相机同步、RAW/YUV 与 NPU 并发</h3><p class="qa-intro">牛客第一人称复盘，作者注明 26 届秋招，9 月 11 日一面约 24 分钟；帖子显示 2025 年 9 月 15 日编辑。标题写无锡，面试形式和实际地点未披露；列为秋招参考，不计作实习。保留 7 道技术题的顺序，使用自己的话复述。多个项目未披露完整实现，详答是参考，不冒充现场回答。 <a href="https://www.nowcoder.com/feed/main/detail/2ef28a08612a48e8af49335f8b85e089" rel="noopener noreferrer">牛客原帖</a></p>
+<div class="qa-section"><div class="qa-head"><h4>问题与参考答案</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q1" open><summary><span class="qa-num">Q1</span><span>那段实习具体做了哪些技术工作？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>挑一个可以从输入讲到验收的交付。比如负责两路相机采集，先说明自己确定了哪些接口、缓冲策略和故障处理，再举一个复现步骤和测量口径。分开说团队交付与本人实现；没有同步精度数据就只说怎么测，不报数字。</p></div></details>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q2" open><summary><span class="qa-num">Q2</span><span>多路相机怎样采集并做同步控制？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先定同步的含义：是配对最接近的帧，还是保证曝光同时。软件方案让每路独立取帧，用同一时间域里、定义明确的源时间戳配对，设置最大允许偏差，配不到就标缺失，别用到达时间硬凑。要求同时曝光时用共用触发或设备支持的同步线，看清时间戳是曝光开始、结束还是驱动报告时刻。用同一闪光或可见动作验证，分别报偏差、丢配率和长时漂移。</p><p><a href="https://docs.kernel.org/userspace-api/media/v4l/buffer.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q3" open><summary><span class="qa-num">Q3</span><span>用 IMU 和 GPS 做相机位姿估计，具体怎么分工和融合？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先把数据时间和坐标系对齐：标定 IMU 到相机的 extrinsic calibration（外参），明确 GNSS 天线杆臂和延迟。IMU 积分提供短时高频运动预测，会受 bias（偏置）漂移；GNSS 提供较低频的位置观测，单天线的单次位置不能直接给完整姿态。可用 EKF（扩展卡尔曼滤波）按时间处理测量，再通过外参得到相机位姿。明确 GNSS 失锁只靠惯性会漂、静止时航向也不一定可观，验收应单列对齐、漂移和受遮挡条件。</p><p><a href="https://docs.ros.org/en/rolling/p/sensor_msgs/msg/NavSatFix.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q4" open><summary><span class="qa-num">Q4</span><span>V4L2 同时采红外 RAW 与可见光 YUV，分别怎样编码和存图？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先协商并读回实际 fourcc、尺寸、stride（行跨度）、bytesused 和 plane（平面），不要把两路当一种格式。红外 RAW 先问是 Bayer、单通道灰度还是辐射测温数据；要保原值就连同位深、端序、打包和标定信息一起保留，预览拉伸另存。可见光 YUV 按实际采样和布局处理，例如 NV12 是 Y 平面加交错 UV；编码器接受该格式时可直接投喂，不支持才做转换。两路都保源时间戳和通道 ID；复核存回后像素值、色彩范围和顺序。</p><p><a href="https://docs.kernel.org/userspace-api/media/v4l/pixfmt-yuv-planar.html" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q5" open><summary><span class="qa-num">Q5</span><span>多线程异步提交 NPU 推理时，帧怎样分配？怎样判断两个核真的在并行？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先用 bounded queue（有界队列）保持采集与推理解耦，每帧带序号和时间，明确满了是保最新还是反压；缓冲要等推理真正完成再回收。多线程不等于多核并行，先核对设备和 SDK 是否支持多个 context（上下文）及 core affinity（核绑定），再安排 worker 按可用实例领帧。结果可能乱序，要按消费需求有序还原或丢旧。固定输入分别测一、二、多 worker 的吞吐、端到端 P95、排队和单阶段耗时；不能拿别人的三线程结论当通用答案。</p></div></details>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q6" open><summary><span class="qa-num">Q6</span><span>除了 YOLOv5/v8，还部署过什么模型？你负责采集、训练还是部署构建？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先说一个确实交付过的模型、运行后端和自己负责哪段；没训练就从已有权重说起。比如做跟踪时把检测和 ReID（重识别）拆开，说明输入张量、量化或转换、部署包和输出接口，再用一组固定样本对照准确率或质量及延迟。没做过的模型可以说理解链路，但不给自己挂训练履历。</p></div></details>
+<details class="qa-item" id="chengzhuowei-camera-imu-npu-q7" open><summary><span class="qa-num">Q7</span><span>YOLO 检测前处理、后处理分别做什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>前处理先按模型约定处理颜色、尺寸、letterbox（等比缩放加填边）、layout（张量布局）和归一化或量化。后处理从模型实际输出解析框和类别分数，按模型约定做阈值筛选；只有未内置 NMS（非极大值抑制）的版本才在外面做。框回原图先减实际填边再除实际缩放并裁边。两台设备结果不同，先固定样本对输入张量，再对 NMS 前输出和最终坐标，定位差异是哪一段产生的。</p><p><a href="https://docs.ultralytics.com/reference/data/augment/#ultralytics.data.augment.LetterBox" rel="noopener noreferrer">官方技术文档</a></p></div></details>
+</div></article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1236,6 +1246,7 @@ int answer = fn(2, 3);</code></pre></div></details>
 <li><p><strong>CVTE｜嵌入式系统软件秋招一面。</strong> 牛客作者自述为 27 届秋招，11 月 11 日一面，约 45 分钟；未披露面试城市。不是实习。 <a href="https://www.nowcoder.com/discuss/950786011242430464" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#cvte-campus-fbdev-drm-uart">查看题目与参考答案 →</a></li>
 <li><p><strong>乐鑫｜多媒体暑期实习一面。</strong> 牛客候选人于 2023 年 5 月 5 日发帖，一面约 75 分钟；面试日期与城市未披露。据作者转述团队主要用 FreeRTOS，列为多媒体实习参考，不归作 Linux BSP。 <a href="https://www.nowcoder.com/feed/main/detail/a8789340b57740cfa74d64b80de8289e" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#espressif-media-intern-ros-ipv4-ops">查看题目与参考答案 →</a></li>
 <li><p><strong>珞石机器人面试参考：Linux 驱动、V4L2 采集与 DRM。</strong> 牛客第一人称复盘，作者描述面试不到 15 分钟；只显示 9 月 11 日发帖，未确认年份、面试日期、轮次、城市及招聘类型，列为岗位参考，不计作实习。 <a href="https://www.nowcoder.com/feed/main/detail/1d4685563e97423ca03c1f738ccf4523" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#rokae-linux-v4l2-drm">查看题目与参考答案 →</a></li>
+<li><p><strong>无锡诚拙微秋招一面：多相机同步、RAW/YUV 与 NPU 并发。</strong> 牛客第一人称复盘，作者注明 26 届秋招，9 月 11 日一面约 24 分钟；帖子显示 2025 年 9 月 15 日编辑。标题写无锡，面试形式和实际地点未披露；列为秋招参考，不计作实习。 <a href="https://www.nowcoder.com/feed/main/detail/2ef28a08612a48e8af49335f8b85e089" rel="noopener noreferrer">牛客原帖</a></p><a class="detail" href="#chengzhuowei-camera-imu-npu">查看题目与参考答案 →</a></li>
 <!-- REFERENCE_SOURCES_END -->
 </ol></section>
 <section id="practice"><h2>面试前先练这三件事</h2><p class="bullet"><strong>讲一个项目，90 秒。</strong> 用「问题 → 自己负责的部分 → 一个难点及证据 → 验证结果」讲。只报亲自测过的数字；没测就说准备怎么测。</p>
@@ -1278,6 +1289,7 @@ int answer = fn(2, 3);</code></pre></div></details>
 <p>2026-12-14：新增 CVTE 嵌入式系统软件秋招一面 14 道逐题答案，单列校招参考，覆盖 Framebuffer、DRM、设备树及串口帧解析。</p>
 <p>2026-12-15：新增乐鑫多媒体暑期实习一面 8 道逐题问答，作为 FreeRTOS 与图像方向参考。</p>
 <p>2026-12-16：新增珞石机器人面试参考 12 道逐题问答，覆盖 Linux 驱动、V4L2、FFmpeg、SPI LCD 与 DRM。</p>
+<p>2026-12-17：新增无锡诚拙微秋招一面 7 道逐题问答，覆盖多相机同步、IMU/GPS、RAW/YUV 与 NPU 调度。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1329,6 +1341,7 @@ int answer = fn(2, 3);</code></pre></div></details>
 <a href="#cvte-campus-fbdev-drm-uart">CVTE 嵌入式系统软件秋招一面：Framebuffer、DRM 与串口帧解析</a>
 <a href="#espressif-media-intern-ros-ipv4-ops">乐鑫多媒体暑期实习一面：ROS 仿真、图像处理与 C 手写题</a>
 <a href="#rokae-linux-v4l2-drm">珞石机器人面试参考：Linux 驱动、V4L2 采集与 DRM</a>
+<a href="#chengzhuowei-camera-imu-npu">无锡诚拙微秋招一面：多相机同步、RAW/YUV 与 NPU 并发</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
