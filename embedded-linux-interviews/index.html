@@ -1568,6 +1568,60 @@ int main() {
 <details class="qa-item" id="zhuoyu-rtos-intern-spi-dma-mpu6050-q24" open><summary><span class="qa-num">Q24</span><span>项目中最难的问题是什么，怎么解决，又如何追查根因？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>用一次可核实的故障讲完整闭环：症状→可复现条件→先后排查与排除证据→根因或当前最可信假设→只改必要项→回归验证。比如假设 I²C 触摸器件未正常工作，先看运行中 DT、pinmux、总线 ACK/读 ID，再区分 IRQ 和用户态输入处理；修复后验证 IRQ 计数、事件及持续运行。一定把未重现的旧故障与针对修复后的观测分开，不能因为改完恢复就宣称唯一根因。原帖未披露具体项目，回答用自己的真实案例。</p></div></details>
 </div>
 <p class="source-note">技术参考：<a href="https://www.nxp.com/docs/en/user-guide/UM10204.pdf" rel="noopener noreferrer">NXP I²C 规范</a> · <a href="https://docs.kernel.org/i2c/i2c-protocol.html" rel="noopener noreferrer">Linux I²C 时序</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">Linux I²C 错误码</a> · <a href="https://www.st.com/resource/en/application_note/an4031-using-the-stm32-direct-memory-access-controller-dmac-stmicroelectronics.pdf" rel="noopener noreferrer">ST AN4031 DMA 控制器</a> · <a href="https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c" rel="noopener noreferrer">FreeRTOS Cortex-M4F port.c</a> · <a href="https://invensense.tdk.com/wp-content/uploads/2015/02/MPU-6000-Register-Map.pdf#page=45" rel="noopener noreferrer">TDK MPU6050 寄存器表</a> · <a href="https://docs.kernel.org/core-api/dma-api-howto.html" rel="noopener noreferrer">Linux DMA mapping API</a></p></article>
+<article id="alibaba-thead-summer-cpp-memcpy-lcs" data-topic="并发与基础" data-kind="实习"><div class="eyebrow">实习面经 · 历史参考 / C/C++</div><h3>阿里平头哥嵌入式软件暑期实习一、二面（2023）：memcpy、链表、LCS 与 C++</h3><p class="qa-intro">同一候选人两篇第一人称复盘，岗位为阿里平头哥并行计算软件组嵌入式软件开发暑期实习。2023 年 4 月 21 日发布一面（约 40 分钟，手写题约 20–25 分钟，不能运行调试），4 月 24 日编辑二面（约 45 分钟）；面试日期和岗位城市未披露。此节仅整理上述两轮，属历史实习参考。原帖题干多为关键词，按顺序还原为一面 5 题、二面 9 题（含楼主事后补充一题）；不是逐字实录，未公开的细节不补造。一面直达链接有时只显示外壳，已核对同一公开原帖正文。 <a href="https://www.nowcoder.com/feed/main/detail/cd2c4e8d8a56463486a7fd8c70bf9fc3" rel="noopener noreferrer">牛客一面原帖</a> · <a href="https://www.nowcoder.com/feed/main/detail/46765767955541de9f9e467bdf9082dd" rel="noopener noreferrer">牛客二面原帖</a></p>
+<div class="qa-section"><div class="qa-head"><h4>一面：项目与 Linux / ROS</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r1-q1" open><summary><span class="qa-num">Q1</span><span>介绍你的项目，具体解决了什么问题？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>先讲需求和约束，再沿数据路径说输入、处理、输出以及本人的模块。比如一个嵌入式录像系统，摄像头帧送编码器，编码包进入有界队列，写盘和播放分别处理；列出关键接口、缓冲区所有权及故障恢复策略。最后说一个可验证的结果与仍未验证的边界，而不是罗列名词。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r1-q2" open><summary><span class="qa-num">Q2</span><span>简历里写了熟悉 Linux 和 ROS，请具体说说熟悉哪些内容。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>把 Linux 和 ROS（机器人操作系统中间件）分开说：Linux 提供进程线程、调度、文件描述符、IPC、设备节点和驱动模型；ROS 用 node（节点）、topic（话题）、service（服务）等组织应用通信。ROS 1 的 Master 与 ROS 2 的发现、DDS/QoS 等不同，先说明版本。用自己真正运行过的命令、节点/消息或故障定位例子作证，没做过 ROS 就直接承认，只补 pub/sub（发布订阅）的原理。</p></div></details>
+</div>
+<div class="qa-section"><div class="qa-head"><h4>一面：手写代码</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r1-q3" open><summary><span class="qa-num">Q3</span><span>手写一个 memcpy 函数。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>标准 memcpy 语义是从 src 复制 n 个字节到 dst 并返回原始 dst，前提是两块有效的可访问内存不重叠。用 unsigned char 逐字节访问对象表示，避免未对齐宽字读写；它不处理字符串终止符。重叠应选 memmove，不能把 memcpy 的未定义行为当成特性。时间 O(n)、额外空间 O(1)。下面是 C++17 教学实现（含 &lt;cstddef&gt;），不是实际 libc 向量化实现。</p><pre><code>void *copy_bytes(void *dst, const void *src, std::size_t n) {
+    auto *d = static_cast&lt;unsigned char *&gt;(dst);
+    auto *s = static_cast&lt;const unsigned char *&gt;(src);
+    for (std::size_t i = 0; i &lt; n; ++i) d[i] = s[i];
+    return dst;
+}</code></pre></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r1-q4" open><summary><span class="qa-num">Q4</span><span>手写单链表反转。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>我用三个指针：prev 指反转好的表头，head 指当前结点，next 临时存原后继。每次把 head-&gt;next 改成 prev，再前进；否则先修改 next 会丢掉剩余链。空链和单结点自然成立；假设无环，原地 O(n) 时间、O(1) 额外空间，不分配/释放结点。</p><pre><code>struct Node { int value; Node *next; };
+Node *reverse(Node *head) {
+    Node *prev = nullptr;
+    while (head) {
+        Node *next = head-&gt;next;
+        head-&gt;next = prev;
+        prev = head;
+        head = next;
+    }
+    return prev;
+}</code></pre></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r1-q5" open><summary><span class="qa-num">Q5</span><span>给两个字符串，求最长公共子序列。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>LCS（最长公共子序列）可以跳过字符，不要求连续，不能当最长公共子串。设 dp[i][j] 是两个前缀的 LCS 长度：相同字符可取 dp[i-1][j-1]+1，否则取上方与左方最大值；空前缀为 0。二维表 O(mn) 时间空间；仅求长度时用一行，diag 保存更新前左上角，up 保存改写前上方，O(min(m,n)) 空间。如果要求返回具体序列，需要保留回溯信息或 Hirschberg 等办法。原帖没给长度限制或是否要求返回序列，以下示例求长度（C++17，&lt;algorithm&gt;、&lt;vector&gt;、&lt;string_view&gt;、&lt;cstddef&gt;）。</p><pre><code>std::size_t lcs(std::string_view a, std::string_view b) {
+    if (a.size() &lt; b.size()) std::swap(a,b);
+    std::vector&lt;std::size_t&gt; dp(b.size()+1,0);
+    for (char x : a) {
+        std::size_t diag = 0;
+        for (std::size_t j=1; j&lt;=b.size(); ++j) {
+            auto up = dp[j];
+            dp[j] = (x == b[j-1]) ? diag+1
+                                  : std::max(dp[j],dp[j-1]);
+            diag = up;
+        }
+    }
+    return dp.back();
+}</code></pre></div></details>
+</div>
+<div class="qa-section"><div class="qa-head"><h4>二面：项目细节</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q1" open><summary><span class="qa-num">Q1</span><span>介绍项目并解释关键实现细节。</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>拿一个具体模块，从调用入口、数据结构、资源申请、生命周期、错误处理到测试说明。举例：编码线程产生包，队列规定容量与所有权，消费者写盘，停止时唤醒阻塞者并处理剩余数据；解释为何使用这套策略，不能笼统称为异步就等于没有丢包。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q2" open><summary><span class="qa-num">Q2</span><span>项目中最大的技术困难是什么，最终怎样处理？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>选一个能复述证据的故障：先描述症状和复现条件，提出假设，验证每层输入输出，最后说明修复与回归。如果是外设失效，先看供电、运行中设备树、pinmux、读 ID，再看 IRQ 与用户态事件。区分观察到恢复和确认唯一根因。</p></div></details>
+</div>
+<div class="qa-section"><div class="qa-head"><h4>二面：C++ 基础</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q3" open><summary><span class="qa-num">Q3</span><span>C++ 有哪些显式类型转换，各自应该在什么场景使用？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>static_cast 做有定义的静态转换，比如数值转换、向上转型；向下转型需要自己确保真实对象类型。dynamic_cast 用于多态层次的运行时检查：失败的指针转换得到 nullptr，引用转换抛 bad_cast。const_cast 改 cv 限定，但写入真正 const 对象仍是 UB。reinterpret_cast 做低层重新解释，不保证目标对象存在、对齐或合法访问，不能拿它当万能字节解析。C 风格强转可能隐藏多种转换意图；优先使用明确的转换及接口契约。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q4" open><summary><span class="qa-num">Q4</span><span>static 在 C/C++ 不同位置分别起什么作用？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>块内 static 对象有静态存储期，跨函数调用保存值，作用域仍在块内；C++ 局部静态动态初始化在 C++11 后保证并发首次初始化安全，但后续修改仍需同步。文件/命名空间作用域的 static 对象或函数具有 internal linkage（内部链接），常用于限制翻译单元可见性；头文件定义可能让多个翻译单元各有一份。类静态成员属于类而非单个实例，与局部 static 含义不同。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q5" open><summary><span class="qa-num">Q5</span><span>类里的 static 成员函数有什么用，和普通成员函数有何差别？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>静态成员函数没有隐式 this 指针，可用类名调用；因此可以直接访问静态成员，但访问非静态成员必须拿到对象。它不能是 virtual 或 const 限定的成员函数，可用作工厂函数、共享工具或回调桥接（具体签名与语言链接仍需匹配）。普通成员函数的调用带对象上下文。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q6" open><summary><span class="qa-num">Q6</span><span>extern &quot;C&quot; 的作用是什么？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>它给声明指定 C language linkage（C 语言链接），让 C++ 和 C 接口按照实现支持的 ABI 互操作，通常避免 C++ 名字改编。它不把 C++ 函数体当 C 编译，不解决类型布局或跨 ABI 差异。公共 C 头文件可用 #ifdef __cplusplus 包裹 extern &quot;C&quot; { ... }；C 接口提供固定布局和清楚所有权，不跨边界抛 C++ 异常。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q7" open><summary><span class="qa-num">Q7</span><span>构造函数和拷贝构造函数分别解决什么问题？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>构造函数建立对象的不变量并初始化资源，拷贝构造是以已有对象构造新对象，典型签名 T(const T&amp;)。默认生成的拷贝构造按成员/基类复制，并不总是简单内存复制；指针复制的是指针值。T b=a 是构造新对象，b=a（已存在）通常调用拷贝赋值；构造顺序由基类和成员声明顺序决定。C++17 某些 prvalue 初始化不发生拷贝。</p></div></details>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q8" open><summary><span class="qa-num">Q8</span><span>什么情况下需要自己实现拷贝构造函数？</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>当默认成员复制不能满足所有权语义时才需要：拥有的裸指针要做 deep copy（深拷贝）或禁止复制，否则两个对象可能重复释放同一块内存。文件描述符不能机械复制整数来取得独立所有权；若需要 dup，也共享底层 open file description，语义须明确。优先 RAII、std::vector、std::unique_ptr 等实现 Rule of Zero；需要自管资源时同时评估析构、复制赋值、移动构造和移动赋值（Rule of Five），无法合理复制就 =delete。</p></div></details>
+</div>
+<div class="qa-section"><div class="qa-head"><h4>二面：楼主事后补充</h4><button class="qa-toggle" type="button" hidden>展开本组答案</button></div>
+<details class="qa-item" id="alibaba-thead-summer-cpp-memcpy-lcs-r2-q9" open><summary><span class="qa-num">Q9</span><span>这个项目是你从零开始做的吗？（楼主事后补充的技术分工题）</span></summary><div class="qa-answer"><p><strong>参考答案：</strong>如实说清起点：已有硬件、开源库、SDK、模板或前人代码是什么；自己完成了哪些接口、模块、设计取舍、故障修复和验证。不是从零也不减分，重点是你能解释哪部分是自己设计与实现的，以及哪些限制来自外部依赖。可用提交记录、测试报告或调用链作证，不把移植、配置或集成冒充重写底层。</p></div></details>
+</div>
+<p class="source-note">技术参考：<a href="https://sourceware.org/glibc/manual/2.22/html_node/Copying-and-Concatenation.html" rel="noopener noreferrer">GNU C Library：memcpy 与 memmove</a> · <a href="https://eel.is/c++draft/expr.cast" rel="noopener noreferrer">C++ 工作草案：显式转换</a> · <a href="https://eel.is/c++draft/basic.stc.static" rel="noopener noreferrer">静态存储期</a> · <a href="https://eel.is/c++draft/stmt.dcl" rel="noopener noreferrer">局部静态初始化</a> · <a href="https://eel.is/c++draft/class.static.mfct" rel="noopener noreferrer">静态成员函数</a> · <a href="https://eel.is/c++draft/dcl.link" rel="noopener noreferrer">语言链接</a> · <a href="https://eel.is/c++draft/class.copy.ctor" rel="noopener noreferrer">拷贝/move 构造</a> · <a href="https://docs.ros.org/en/humble/_downloads/dc02ad59ea2569ae6a4f64e9c8797ef4/ros2-brochure-ltr-print.pdf#page=2" rel="noopener noreferrer">ROS 2 官方简介</a>。三个教学代码示例已在桌面 C++17 下通过严格编译警告与 UBSan 检查（空输入、正常输入等），非板端实测。</p></article>
 <!-- ANSWER_ARTICLES_END -->
 </div><p>技术核对：<a href="https://docs.kernel.org/6.17/i2c/writing-clients.html" rel="noopener noreferrer">Linux I²C 驱动</a> · <a href="https://docs.kernel.org/i2c/fault-codes.html" rel="noopener noreferrer">I²C 错误码</a> · <a href="https://docs.kernel.org/driver-api/gpio/consumer.html" rel="noopener noreferrer">GPIO 描述符接口</a> · <a href="https://docs.kernel.org/locking/locktypes.html" rel="noopener noreferrer">内核锁规则</a></p></section>
 <section id="sources"><h2>原帖索引</h2><h3>嵌入式实习</h3><ol class="sources">
@@ -1608,6 +1662,7 @@ int main() {
 <li><p><strong>卓驭嵌入式底软实习：ARM64、MMU 与 Linux 驱动。</strong> 牛客候选人自述的底软实习面经，原帖显示 6 月 18 日 17:02 发布；年份、面试日期、轮次和岗位城市未明。原帖共 18 项（两项同编号 13），按原顺序将独立技术追问拆分为 24 组问答，题干为转述；最后一项只披露曾问实习业务，未公开细节。原帖公开正文已核验，但直达链接有时只返回页面外壳。 <a href="https://www.nowcoder.com/feed/main/detail/e37b94ed0a1c4c15859a8033ec43fddd" rel="noopener noreferrer">牛客原帖</a> · <a href="#zhuoyu-bsp-intern-arm64-mmu">逐题答案</a></p></li>
 <li><p><strong>卓驭嵌入式底软实习：FreeRTOS 延时、队列与内存管理。</strong> 牛客候选人于 2025 年 12 月 22 日编辑发布的第一人称底软实习面试回顾，约 1 小时，其中 C 与 FreeRTOS 约 40 分钟、项目约 15 分钟。面试日期、轮次及岗位城市未披露；原帖仅列关键词及追问，以下按原顺序转述为 12 道独立技术题，项目具体提问未公开，不补造。技术重点是 RTOS 而非 Linux 驱动。 <a href="https://www.nowcoder.com/discuss/832662625996525568" rel="noopener noreferrer">牛客原帖</a> · <a href="#zhuoyu-freertos-intern-delay-queue-heap">逐题答案</a></p></li>
 <li><p><strong>卓驭嵌入式软件实习：SPI DMA 双缓冲、I²C、MPU6050 与 PendSV。</strong> 牛客候选人自述嵌入式软件实习面试，原帖公司写作「卓yu」，2025 年 12 月 31 日发布，面试日期写作 12 月 26 日，未公布轮次、城市、时长。19 个编号题块按原顺序拆分为 24 道问答，题干为准确转述；具体项目与芯片型号未披露的部分不补造。偏 MCU/RTOS 外设与系统，非已证实的 Linux BSP 岗。 <a href="https://www.nowcoder.com/feed/main/detail/35ec4c606ae04fa99a824a6aaad67457" rel="noopener noreferrer">牛客原帖</a> · <a href="#zhuoyu-rtos-intern-spi-dma-mpu6050">逐题答案</a></p></li>
+<li><p><strong>阿里平头哥嵌入式软件暑期实习一、二面（2023）：memcpy、链表、LCS 与 C++。</strong> 同一候选人两篇第一人称复盘，岗位为阿里平头哥并行计算软件组嵌入式软件开发暑期实习。2023 年 4 月 21 日发布一面（约 40 分钟，手写题约 20–25 分钟，不能运行调试），4 月 24 日编辑二面（约 45 分钟）；面试日期和岗位城市未披露。此节仅整理上述两轮，属历史实习参考。原帖题干多为关键词，按顺序还原为一面 5 题、二面 9 题（含楼主事后补充一题）；不是逐字实录，未公开的细节不补造。一面直达链接有时只显示外壳，已核对同一公开原帖正文。 <a href="https://www.nowcoder.com/feed/main/detail/cd2c4e8d8a56463486a7fd8c70bf9fc3" rel="noopener noreferrer">牛客一面原帖</a> · <a href="https://www.nowcoder.com/feed/main/detail/46765767955541de9f9e467bdf9082dd" rel="noopener noreferrer">牛客二面原帖</a> · <a href="#alibaba-thead-summer-cpp-memcpy-lcs">逐题答案</a></p></li>
 <!-- INTERNSHIP_SOURCES_END -->
 </ol><h3>校招、历史面经和邻近岗位</h3><ol class="sources">
 <!-- REFERENCE_SOURCES_START -->
@@ -1681,6 +1736,7 @@ int main() {
 <p>2026-12-26：新增字节跳动嵌入式秋招一面 21 道逐题问答，覆盖模块加载、platform/I2C 匹配、UART 流控、通用块层、UFS 和 C++ 最长回文子串。</p>
 <p>2026-12-27：新增星宸科技秋招一面 11 道逐题问答，覆盖 U-Boot、内核移植、rootfs、启动协议、项目交付与 ARM 寄存器。</p>
 <p>2026-12-28：新增卓驭嵌入式软件实习 24 道逐题问答，覆盖 UART 帧、SPI DMA 双缓冲、I²C 仲裁、ADC 字节序、MPU6050 与 PendSV。</p>
+<p>2026-12-29：新增阿里平头哥 2023 年嵌入式软件暑期实习一、二面 14 道逐题详答，覆盖项目、Linux/ROS、memcpy、链表反转、LCS、C++ 类型转换与资源所有权。</p>
 <!-- UPDATE_LOG_END -->
 </section>
           <footer class="page-end"><a href="../">返回我的笔记</a><a href="#main">回到开头 ↑</a></footer>
@@ -1743,6 +1799,7 @@ int main() {
 <a href="#bytedance-campus-module-uart-ufs">字节跳动嵌入式秋招一面：驱动加载、UART 流控与 UFS</a>
 <a href="#sigmastar-campus-uboot-rootfs-arm">星宸科技嵌入式软件秋招一面：U-Boot、rootfs 与 ARM</a>
 <a href="#zhuoyu-rtos-intern-spi-dma-mpu6050">卓驭嵌入式软件实习：SPI DMA 双缓冲、I²C、MPU6050 与 PendSV</a>
+<a href="#alibaba-thead-summer-cpp-memcpy-lcs">阿里平头哥嵌入式软件暑期实习一、二面（2023）：memcpy、链表、LCS 与 C++</a>
 <!-- ENTRY_LINKS_END -->
 </nav>
         <nav class="section-links" aria-label="其他章节"><a href="#sources">原帖索引</a><a href="#practice">练习清单</a><a href="#updates">更新记录</a></nav>
